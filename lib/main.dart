@@ -768,7 +768,6 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
                 palette: p,
                 apps: _apps,
                 loaded: _loaded,
-                active: _page == 1,
                 onLaunch: _launch,
                 onSettings: _openSettings,
                 onLeft: () => _goToPage(0),
@@ -1421,8 +1420,8 @@ class _FavoriteCardState extends State<_FavoriteCard> {
   }
 }
 
-/// One favourite line: `> app` with a block cursor when selected, otherwise
-/// a leading space and the app label.
+/// One favourite line: `> app` in accent when selected, otherwise a leading
+/// space and the app label.
 class _FavoriteRow extends StatelessWidget {
   const _FavoriteRow({
     super.key,
@@ -1452,90 +1451,7 @@ class _FavoriteRow extends StatelessWidget {
             style: style,
           ),
         ),
-        if (selected) _BlinkingCursor(color: p.accent),
       ],
-    );
-  }
-}
-
-/// A 1 Hz block cursor. Isolated in a RepaintBoundary so a blink only repaints
-/// the cursor, not the card. The timer stops while the app is paused.
-class _BlinkingCursor extends StatefulWidget {
-  const _BlinkingCursor({required this.color, this.active = true});
-
-  final Color color;
-
-  /// When false the timer is stopped (the owning screen is offstage).
-  final bool active;
-
-  @override
-  State<_BlinkingCursor> createState() => _BlinkingCursorState();
-}
-
-class _BlinkingCursorState extends State<_BlinkingCursor>
-    with WidgetsBindingObserver {
-  Timer? _timer;
-  bool _on = true;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    if (widget.active) _start();
-  }
-
-  @override
-  void didUpdateWidget(covariant _BlinkingCursor oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.active == widget.active) return;
-    if (widget.active) {
-      _start();
-    } else {
-      _stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _stop();
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && widget.active) {
-      _start();
-    } else {
-      _stop();
-    }
-  }
-
-  void _start() {
-    if (!widget.active) return;
-    _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _on = !_on);
-    });
-  }
-
-  void _stop() {
-    _timer?.cancel();
-    _timer = null;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final height = MediaQuery.textScalerOf(context).scale(18);
-    return RepaintBoundary(
-      child: Opacity(
-        opacity: _on ? 1 : 0,
-        child: Container(
-          width: 8,
-          height: height,
-          margin: const EdgeInsets.only(left: 2),
-          color: widget.color,
-        ),
-      ),
     );
   }
 }
@@ -1848,7 +1764,6 @@ class _AppsPage extends StatefulWidget {
     required this.palette,
     required this.apps,
     required this.loaded,
-    required this.active,
     required this.onLaunch,
     required this.onSettings,
     required this.onLeft,
@@ -1857,10 +1772,6 @@ class _AppsPage extends StatefulWidget {
   final Palette palette;
   final List<AppEntry> apps;
   final bool loaded;
-
-  /// Whether this screen is the current page. Keeps the block cursor timer off
-  /// while the apps page is kept alive behind the home screen.
-  final bool active;
   final ValueChanged<String> onLaunch;
   final VoidCallback onSettings;
   final VoidCallback onLeft;
@@ -2098,7 +2009,7 @@ class _AppsPageState extends State<_AppsPage>
                         color: _focused ? p.fg : p.line,
                         width: 1,
                       ),
-                      borderRadius: BorderRadius.circular(2),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
                       children: [
@@ -2114,8 +2025,11 @@ class _AppsPageState extends State<_AppsPage>
                           child: TextField(
                             controller: _controller,
                             focusNode: _searchFocus,
-                            cursorWidth: 1.2,
-                            cursorColor: p.fg,
+                            cursorWidth: p.scaled(8),
+                            cursorHeight: MediaQuery.textScalerOf(context)
+                                .scale(p.scaled(18)),
+                            cursorRadius: Radius.zero,
+                            cursorColor: p.accent,
                             style: TextStyle(
                               color: p.fg,
                               fontSize: p.scaled(15),
@@ -2276,11 +2190,6 @@ class _AppsPageState extends State<_AppsPage>
                                                     style: style,
                                                   ),
                                                 ),
-                                                if (isSelected)
-                                                  _BlinkingCursor(
-                                                    color: p.accent,
-                                                    active: widget.active,
-                                                  ),
                                               ],
                                             ),
                                           ),

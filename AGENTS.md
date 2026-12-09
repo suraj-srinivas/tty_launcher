@@ -116,8 +116,7 @@ the application id casually — it looks like a new app and resets both.
   fold and the pad auto-reveals the selected row as the cursor moves; **touch
   scrolling is disabled inside the card**. Rows are 16 sp at 1.6 line height;
   the Ubuntu preset lowercases app labels. The selected row is `> app` in accent
-  bold with a blinking block cursor, idle rows have a leading space. Rows are
-  **not tappable**.
+  bold, idle rows have a leading space. Rows are **not tappable**.
 - The card + pad group is **vertically centred between the battery header and the
   phone/camera row**, so the gap above the card equals the gap below it. The pad
   itself is centred against the card. Home pad: 62×60 keycaps, 12 dp gaps, Lucide
@@ -131,8 +130,8 @@ the application id casually — it looks like a new app and resets both.
 
 ### Screen 2 — apps
 
-- Boxed inline search (52 dp, preset prompt inside, 15 sp, live filter, border
-  brightens on focus). The whole box is a tap target — prompt and padding
+- Boxed inline search (52 dp, 10 dp radius matching the card, preset prompt
+  inside, 15 sp, live filter, border brightens on focus). The whole box is a tap target — prompt and padding
   included — not just the editable TextField. The `x` clear control has a
   44×44 dp target (20 sp glyph). The keyboard overlays; the page does not resize
   (`resizeToAvoidBottomInset: false`). Tapping outside the search box (list, pad)
@@ -146,8 +145,9 @@ the application id casually — it looks like a new app and resets both.
   the card fills the previous left margin. The settings key lives outside the
   card, below the left arrow, and is bottom-aligned with the card. `[A]` headers stay 11 sp; rows are 16 sp at 1.6
   line height; the
-  selected row is `> app` in accent bold with a blinking block cursor, idle rows
-  have a leading space. Rows are **not tappable**; the pad moves the cursor and
+  selected row is `> app` in accent bold, idle rows have a leading space. The
+  search TextField is the only place with a blinking cursor (an accent block
+  caret). Rows are **not tappable**; the pad moves the cursor and
   `enter` launches. `up`/`down` auto-repeat as above. Touch scrolling is still
   allowed here and the cursor follows it.
 - Pad has `up`, `enter`, `down`, then a single boxed `left` arrow (74×56,
@@ -188,13 +188,12 @@ All UI is `lib/main.dart` (~1.95k lines, one file):
 | `Launcher` / `_LauncherState` | App list, favourites (cached rows + package→entry map), page index, home cursor (`ValueNotifier`), settings callbacks. **No per-second state** |
 | `_TerminalHeader` | Stateful, lifecycle-aware: owns the 1 s clock and 5 s battery poll; stops on pause, restarts on resume. Sits behind a `RepaintBoundary` |
 | `_HomePage` | Header + boxed `_FavoriteCard` + `_NavPad` + phone/camera keycaps; the cursor `ValueNotifier` rebuilds only the card rows |
-| `_FavoriteCard` / `_FavoriteRow` | Terminal panel of app rows; height matches the four-key pad (~10 rows at default type); pad-scroll only, touch disabled; selected row is accent `> app` with a `_BlinkingCursor` |
-| `_BlinkingCursor` | 1 Hz block cursor; `RepaintBoundary`-isolated, stops on pause and when the card is disposed |
+| `_FavoriteCard` / `_FavoriteRow` | Terminal panel of app rows; height matches the four-key pad (~10 rows at default type); pad-scroll only, touch disabled; selected row is accent `> app` |
 | `_NavPad` / `_PadButton` | Control column (up/enter/down + optional left/right); repeat and release-to-act logic; geometry configurable (62×60 home, 74×56 apps) |
 | `_KeySurface` | Shared keycap shell: single 1 px frame, 8 dp radius, 6% foreground wash; pressed = 14% wash; optional accent border for enter |
 | `_TerminalAction` | Icon keycap (phone/camera/settings) using `_KeySurface`; 24 px Lucide asset tinted to the accent; optional height (60 dp home, 52 dp apps) |
 | `_ActionGlyph` / `_padAssets` | Enum→asset mapping for the eight PNG masks |
-| `_AppsPage` / `_AppsPageState` | Inline search + carded app list + pad + settings icon; cached filter, scroll-sync, key map; accent `>` cursor with a `_BlinkingCursor` |
+| `_AppsPage` / `_AppsPageState` | Inline search (block caret) + carded app list + pad + settings icon; cached filter, scroll-sync, key map; accent `>` selection |
 | `SettingsSheet`, `_Choice`, `_SheetRow` | Fixed 3×2 style grid, lock wallpaper, favourites editor, home-app shortcut |
 | `FavoritesEditor` | Toggle favourites; a normal tappable list (settings context) |
 
@@ -243,7 +242,8 @@ entries (Messages, Settings) from the user editing them — data, not code.
 | `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | orange accent, lowercase listing |
 | `paper` | `#F4F2ED` / `#121211` | JetBrains Mono | — | light mode |
 
-Selection on both screens is accent `> app` text plus a blinking block cursor.
+Selection on both screens is accent `> app` text; only the search field has a
+blinking block caret.
 
 Typography: clock 56 sp bold; date/battery 14 sp; app rows 16 sp at 1.6 line
 height on both screens; headers 11 sp; 16 dp home side padding, 30 dp on the
@@ -366,10 +366,8 @@ for font loading and `toImage`; the SDK font path is resolved from `FLUTTER_ROOT
   rows. The apps-page cursor does the same for its list, so the search field,
   pad and keycaps are not rebuilt on every move.
 - The header stops its timer on `inactive`/`paused`, restarts on `resumed`.
-- Each screen has one block cursor with its own 1 Hz timer. It is wrapped in a
-  `RepaintBoundary`, stops on pause, and the apps cursor is only active while
-  page 2 is current (`active`); the home cursor stops when the home page is
-  disposed. Keep the blink isolated; do not animate the card or pad.
+- The search field uses the TextField's native blinking caret (styled as an
+  accent block); there is no custom cursor timer or RepaintBoundary to maintain.
 - The terminal card is a plain `surface`/`line` box with a scroll view; keycaps
   use a single frame (no extra layer). The apps page pad geometry is unchanged
   (74×56, 48 dp page gap, 48 dp bottom pad) so the keyboard-clearance calculation

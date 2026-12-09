@@ -26,14 +26,14 @@ app list. Control keys carry minimal [Lucide](https://lucide.dev) line icons.
   terminal card with the favourites. It is the same height as the four-key pad,
   showing 10 apps at default type; extra favourites are revealed by the pad
   (touch scrolling is disabled inside the card). Nothing in the list is
-  tappable: the right-hand pad moves a `>` accent cursor and a blinking block
-  cursor, and `enter` launches. `up`/`down` auto-repeat while held. The card and pad group is
+  tappable: the right-hand pad moves a `>` accent cursor, and `enter` launches. `up`/`down` auto-repeat while held. The card and pad group is
   vertically centred between the battery header and the phone/camera row; the pad
   is centred against the card. The home page arrow is a boxed `right` key 20 dp
   below `down`.
 - **Screen 2** — a boxed inline search above the alphabetical app list, which
   sits in the **same terminal card** as screen 1 and uses the same 16 dp side
-  margins (selection is `>` + a blinking cursor). The settings key sits below
+  margins (selection is accent `>` text; only the search field blinks). The
+  settings key sits below
   the left arrow, in the right column, at the same size and bottom-aligned with
   the card. Driven by the same pad
   (single `left` arrow to go back).
@@ -68,7 +68,8 @@ app list. Control keys carry minimal [Lucide](https://lucide.dev) line icons.
 | `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` (lowercase listing) |
 | `paper` | `#F4F2ED` / `#121211` | JetBrains Mono | — |
 
-Selection on both screens is accent `> app` text plus a blinking block cursor.
+Selection on both screens is accent `> app` text; the search field keeps a
+blinking block caret.
 
 Fonts and Lucide icon masks are bundled under `assets/` with their licences
 (`assets/fonts/`, `assets/icons/NOTICE.md`).
@@ -133,9 +134,9 @@ On this device the user has also added Messages and Settings.
 - Clock and battery poll stop while backgrounded; app-list reloads are throttled
   to 15 s and start after the first frame. Cursor moves rebuild only the list
   rows; the clock sits behind a repaint boundary and only rebuilds the text that
-  changed. The clock only shows hh:mm, so it rebuilds once a minute. The home block cursor blinks at 1 Hz in its own repaint boundary and
-  stops when paused. Keycaps brighten instantly and the wallpaper bitmap is
-  recycled.
+  changed. The clock only shows hh:mm, so it rebuilds once a minute. The
+  search field's caret is the native TextField cursor; keycaps brighten
+  instantly and the wallpaper bitmap is recycled.
 - The build opts out of Impeller. On the S24 that measured ~25–30 MB less
   graphics RAM for this text-only UI (`dumpsys meminfo`), with no visible
   smoothness cost.
