@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -72,13 +71,13 @@ class Palette {
 
   final bool light;
 
-  // variation-black: the standard slate palette with the background flattened to
-  // true black for OLED, and the teal-tinted greys neutralised to match.
+  // variation-terminal: phosphor green on true black. Secondary text is a dim
+  // green rather than grey so the whole screen stays on one phosphor.
   Color get bg => light ? const Color(0xFFF4F2ED) : const Color(0xFF000000);
-  Color get fg => light ? const Color(0xFF121211) : const Color(0xFFF7F7F7);
-  Color get muted => light ? const Color(0xFF8C877D) : const Color(0xFF9B9B9B);
-  Color get line => light ? const Color(0xFFDCD7CD) : const Color(0xFF2A2A2A);
-  Color get surface => light ? const Color(0xFFFBFAF7) : const Color(0xFF0B0B0B);
+  Color get fg => light ? const Color(0xFF121211) : const Color(0xFF33FF33);
+  Color get muted => light ? const Color(0xFF8C877D) : const Color(0xFF1FAF1F);
+  Color get line => light ? const Color(0xFFDCD7CD) : const Color(0xFF1B4D1B);
+  Color get surface => light ? const Color(0xFFFBFAF7) : const Color(0xFF050805);
 }
 
 class MinimalApp extends StatefulWidget {
@@ -125,7 +124,7 @@ class _MinimalAppState extends State<MinimalApp> {
           brightness: brightness,
           surface: _palette.surface,
         ),
-        fontFamily: 'Roboto',
+        fontFamily: 'JetBrainsMono',
         splashFactory: NoSplash.splashFactory,
         highlightColor: Colors.transparent,
         textSelectionTheme: TextSelectionThemeData(
@@ -194,7 +193,7 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _favorites = widget.prefs.getStringList('favorites') ?? const [];
-    _ticker = Timer.periodic(const Duration(seconds: 20), (_) => _tick());
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     _reload();
     _refreshBattery();
   }
@@ -216,10 +215,12 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
     }
   }
 
+  int _ticks = 0;
+
   void _tick() {
     if (!mounted) return;
     setState(() => _now = DateTime.now());
-    _refreshBattery();
+    if (++_ticks % 20 == 0) _refreshBattery();
   }
 
   Future<void> _refreshBattery() async {
@@ -362,42 +363,19 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
   // ---------------------------------------------------------------- clock ---
 
   String get _timeText {
-    final hour = _now.hour % 12 == 0 ? 12 : _now.hour % 12;
-    final minute = _now.minute.toString().padLeft(2, '0');
-    final meridiem = _now.hour < 12 ? 'AM' : 'PM';
-    return '$hour:$minute $meridiem';
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${two(_now.hour)}:${two(_now.minute)}:${two(_now.second)}';
   }
 
   String get _dateText {
-    const weekdays = [
-      'Monday',
-      'Tuesday',
-      'Wednesday',
-      'Thursday',
-      'Friday',
-      'Saturday',
-      'Sunday',
-    ];
+    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const months = [
-      'January',
-      'February',
-      'March',
-      'April',
-      'May',
-      'June',
-      'July',
-      'August',
-      'September',
-      'October',
-      'November',
-      'December',
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
     ];
-    return '${weekdays[_now.weekday - 1]}, ${_now.day}${_ordinalSuffix(_now.day)} ${months[_now.month - 1]}';
-  }
-
-  String _ordinalSuffix(int day) {
-    if (day >= 11 && day <= 13) return 'th';
-    return switch (day % 10) { 1 => 'st', 2 => 'nd', 3 => 'rd', _ => 'th' };
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${weekdays[_now.weekday - 1]} ${two(_now.day)} '
+        '${months[_now.month - 1]} ${_now.year}';
   }
 
   // -------------------------------------------------------------- overlays ---
@@ -586,14 +564,12 @@ class _HomePage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 38),
-              Center(
-                child: _Clock(
-                  palette: palette,
-                  time: time,
-                  date: date,
-                  battery: battery,
-                ),
+              const SizedBox(height: 34),
+              _TerminalHeader(
+                palette: palette,
+                time: time,
+                date: date,
+                battery: battery,
               ),
               Expanded(
                 child: Align(
@@ -607,17 +583,29 @@ class _HomePage extends StatelessWidget {
                             onTap: () => onLaunch(favorites[i].package),
                             child: Padding(
                               padding: EdgeInsets.only(
-                                bottom: i == favorites.length - 1 ? 0 : 26,
+                                bottom: i == favorites.length - 1 ? 0 : 24,
                               ),
-                              child: Text(
-                                favorites[i].label,
-                                style: TextStyle(
-                                  color: palette.fg,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w400,
-                                  letterSpacing: 0.2,
-                                  height: 1.1,
-                                ),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    '> ',
+                                    style: TextStyle(
+                                      color: palette.muted,
+                                      fontSize: 19,
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                  Flexible(
+                                    child: Text(
+                                      favorites[i].label,
+                                      style: TextStyle(
+                                        color: palette.fg,
+                                        fontSize: 19,
+                                        height: 1.2,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -629,19 +617,19 @@ class _HomePage extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _CornerAction(
+                  _TerminalAction(
                     palette: palette,
-                    icon: Icons.phone,
+                    label: '[phone]',
                     onTap: onPhone,
                   ),
-                  _CornerAction(
+                  _TerminalAction(
                     palette: palette,
-                    icon: Icons.camera_alt,
+                    label: '[camera]',
                     onTap: onCamera,
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
             ],
           ),
         ),
@@ -650,8 +638,10 @@ class _HomePage extends StatelessWidget {
   }
 }
 
-class _Clock extends StatelessWidget {
-  const _Clock({
+/// Shell-style header: prompt with a blinking block cursor, 24-hour clock with
+/// seconds, date, and an ASCII battery meter.
+class _TerminalHeader extends StatelessWidget {
+  const _TerminalHeader({
     required this.palette,
     required this.time,
     required this.date,
@@ -665,118 +655,136 @@ class _Clock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 168,
-      height: 168,
-      child: CustomPaint(
-        painter: _BatteryRingPainter(
-          level: battery.clamp(0, 100) / 100,
-          color: palette.fg,
-          track: palette.line.withValues(alpha: 0.2),
+    final level = battery.clamp(0, 100);
+    final filled = (level / 10).round().clamp(0, 10);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              'srj@s24:~\$',
+              style: TextStyle(
+                color: palette.muted,
+                fontSize: 13,
+                height: 1.2,
+              ),
+            ),
+            const SizedBox(width: 8),
+            _BlinkingCursor(color: palette.fg),
+          ],
         ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 158,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    time,
-                    style: TextStyle(
-                      color: palette.fg,
-                      fontSize: 36,
-                      fontWeight: FontWeight.w400,
-                      letterSpacing: -0.6,
-                      height: 1.0,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 3),
-              SizedBox(
-                width: 148,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    date,
-                    style: TextStyle(
-                      color: palette.fg.withValues(alpha: 0.88),
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w400,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+        const SizedBox(height: 14),
+        Text(
+          time,
+          style: TextStyle(
+            color: palette.fg,
+            fontSize: 36,
+            fontWeight: FontWeight.w400,
+            letterSpacing: 0,
+            height: 1.0,
           ),
         ),
+        const SizedBox(height: 10),
+        Text(
+          date,
+          style: TextStyle(
+            color: palette.muted,
+            fontSize: 12.5,
+            height: 1.2,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Text(
+              'bat [',
+              style: TextStyle(
+                color: palette.muted,
+                fontSize: 12.5,
+                height: 1.2,
+              ),
+            ),
+            for (var i = 0; i < 10; i++)
+              Container(
+                width: 7,
+                height: 12,
+                margin: const EdgeInsets.only(right: 1.5),
+                color: i < filled
+                    ? palette.fg
+                    : palette.muted.withValues(alpha: 0.30),
+              ),
+            Text(
+              '] $level%',
+              style: TextStyle(
+                color: palette.muted,
+                fontSize: 12.5,
+                height: 1.2,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _BlinkingCursor extends StatefulWidget {
+  const _BlinkingCursor({required this.color});
+
+  final Color color;
+
+  @override
+  State<_BlinkingCursor> createState() => _BlinkingCursorState();
+}
+
+class _BlinkingCursorState extends State<_BlinkingCursor> {
+  Timer? _timer;
+  bool _on = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 530), (_) {
+      if (mounted) setState(() => _on = !_on);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: _on ? 1 : 0,
+      child: Container(
+        width: 8,
+        height: 14,
+        color: widget.color,
       ),
     );
   }
 }
 
-class _BatteryRingPainter extends CustomPainter {
-  const _BatteryRingPainter({
-    required this.level,
-    required this.color,
-    required this.track,
-  });
-
-  final double level;
-  final Color color;
-  final Color track;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final radius = size.shortestSide / 2 - 1.5;
-    final trackPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = track;
-    canvas.drawCircle(center, radius, trackPaint);
-
-    if (level <= 0) return;
-    final glow = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..strokeCap = StrokeCap.round
-      ..color = color;
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2,
-      2 * math.pi * level,
-      false,
-      glow,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_BatteryRingPainter old) {
-    return old.level != level || old.color != color || old.track != track;
-  }
-}
-
-class _CornerAction extends StatefulWidget {
-  const _CornerAction({
+class _TerminalAction extends StatefulWidget {
+  const _TerminalAction({
     required this.palette,
-    required this.icon,
+    required this.label,
     required this.onTap,
   });
 
   final Palette palette;
-  final IconData icon;
+  final String label;
   final VoidCallback onTap;
 
   @override
-  State<_CornerAction> createState() => _CornerActionState();
+  State<_TerminalAction> createState() => _TerminalActionState();
 }
 
-class _CornerActionState extends State<_CornerAction> {
+class _TerminalActionState extends State<_TerminalAction> {
   bool _pressed = false;
 
   @override
@@ -786,15 +794,14 @@ class _CornerActionState extends State<_CornerAction> {
       onTapCancel: () => setState(() => _pressed = false),
       onTapUp: (_) => setState(() => _pressed = false),
       onTap: widget.onTap,
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 90),
-        opacity: _pressed ? 0.45 : 1,
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Icon(
-            widget.icon,
-            size: 24,
-            color: widget.palette.fg,
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Text(
+          widget.label,
+          style: TextStyle(
+            color: _pressed ? widget.palette.fg : widget.palette.muted,
+            fontSize: 13,
+            height: 1.2,
           ),
         ),
       ),
@@ -876,15 +883,12 @@ class _AppsPage extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Row(
                     children: [
-                      Icon(Icons.search, size: 16, color: palette.muted),
-                      const SizedBox(width: 10),
                       Text(
-                        'search',
+                        '\$ search',
                         style: TextStyle(
                           color: palette.muted,
                           fontSize: 13,
-                          fontWeight: FontWeight.w400,
-                          letterSpacing: 0.4,
+                          height: 1.2,
                         ),
                       ),
                     ],
@@ -912,12 +916,12 @@ class _AppsPage extends StatelessWidget {
                                     bottom: 6,
                                   ),
                                   child: Text(
-                                    app.label[0].toUpperCase(),
+                                    '[${app.label[0].toUpperCase()}]',
                                     style: TextStyle(
                                       color: palette.muted,
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w500,
-                                      letterSpacing: 2,
+                                      letterSpacing: 1,
+                                      height: 1.2,
                                     ),
                                   ),
                                 ),
@@ -931,9 +935,8 @@ class _AppsPage extends StatelessWidget {
                                     app.label,
                                     style: TextStyle(
                                       color: palette.fg,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w300,
-                                      letterSpacing: 0.1,
+                                      fontSize: 17,
+                                      height: 1.2,
                                     ),
                                   ),
                                 ),
@@ -945,9 +948,9 @@ class _AppsPage extends StatelessWidget {
               ),
               Align(
                 alignment: Alignment.centerRight,
-                child: _CornerAction(
+                child: _TerminalAction(
                   palette: palette,
-                  icon: Icons.settings_outlined,
+                  label: '[cfg]',
                   onTap: onSettings,
                 ),
               ),
@@ -1009,6 +1012,14 @@ class _SearchSheetState extends State<SearchSheet> {
               const SizedBox(height: 18),
               Row(
                 children: [
+                  Text(
+                    'grep ',
+                    style: TextStyle(
+                      color: p.muted,
+                      fontSize: 20,
+                      height: 1.2,
+                    ),
+                  ),
                   Expanded(
                     child: TextField(
                       controller: _controller,
@@ -1016,17 +1027,17 @@ class _SearchSheetState extends State<SearchSheet> {
                       cursorWidth: 1.5,
                       style: TextStyle(
                         color: p.fg,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w300,
+                        fontSize: 20,
+                        height: 1.2,
                       ),
                       decoration: InputDecoration(
                         border: InputBorder.none,
                         isDense: true,
-                        hintText: 'apps',
+                        hintText: 'app',
                         hintStyle: TextStyle(
                           color: p.muted,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w300,
+                          fontSize: 20,
+                          height: 1.2,
                         ),
                       ),
                       onChanged: (value) => setState(() => _query = value),
@@ -1044,11 +1055,11 @@ class _SearchSheetState extends State<SearchSheet> {
                     child: Padding(
                       padding: const EdgeInsets.only(left: 16),
                       child: Text(
-                        'close',
+                        'esc',
                         style: TextStyle(
                           color: p.muted,
                           fontSize: 13,
-                          letterSpacing: 0.4,
+                          height: 1.2,
                         ),
                       ),
                     ),
@@ -1073,8 +1084,8 @@ class _SearchSheetState extends State<SearchSheet> {
                           app.label,
                           style: TextStyle(
                             color: p.fg,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w300,
+                            fontSize: 17,
+                            height: 1.2,
                           ),
                         ),
                       ),
@@ -1323,9 +1334,19 @@ class _FavoritesEditorState extends State<FavoritesEditor> {
         elevation: 0,
         scrolledUnderElevation: 0,
         titleSpacing: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: p.fg, size: 20),
-          onPressed: () => Navigator.of(context).pop(_selected),
+        leadingWidth: 64,
+        leading: GestureDetector(
+          onTap: () => Navigator.of(context).pop(_selected),
+          child: Padding(
+            padding: const EdgeInsets.only(left: 20),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '[<]',
+                style: TextStyle(color: p.fg, fontSize: 15),
+              ),
+            ),
+          ),
         ),
         title: Text(
           'favourites',

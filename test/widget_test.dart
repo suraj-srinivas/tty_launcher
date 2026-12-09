@@ -9,7 +9,7 @@ void main() {
     const light = Palette(light: true);
 
     expect(dark.bg, const Color(0xFF000000));
-    expect(dark.fg, const Color(0xFFF7F7F7));
+    expect(dark.fg, const Color(0xFF33FF33));
     expect(light.bg, const Color(0xFFF4F2ED));
     expect(light.fg, const Color(0xFF121211));
   });

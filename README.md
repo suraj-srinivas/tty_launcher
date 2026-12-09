@@ -19,6 +19,10 @@ bottom corners, and an alphabetical app list one swipe to the left.
 - **variation-black** (branch `variation-black`) — identical layout with a true
   black (`#000000`) background for OLED; the teal-tinted greys are neutralised
   to match.
+- **variation-terminal** (branch `variation-terminal`) — terminal styling:
+  bundled JetBrains Mono, phosphor green on black, shell prompt with a blinking
+  block cursor, 24 h clock with seconds, ASCII battery meter, `> app` favourites
+  and `[phone]`/`[camera]` chips.
 
 ## Device facts (these drive the layout)
 
@@ -57,8 +61,9 @@ The APK is signed with the debug key (fine for local use).
 
 - Dark palette: on `standard` it is sampled from the reference screen (bg
   `#264653`, text `#F9FAFA`); on `variation-black` the background is `#000000`
-  and the greys are neutral (`#F7F7F7` text, `#2A2A2A` ring track at 20%). Light
-  "paper" palette is the alternate.
+  with neutral greys; on `variation-terminal` it is phosphor green `#33FF33` on
+  `#000000` (dim `#1FAF1F`) with the bundled JetBrains Mono font. Light "paper"
+  palette is the alternate on every branch.
 - Clock: 12-hour with AM/PM, ordinal date (`Tuesday, 8th December`) **inside** the
   168 dp battery ring. The ring is battery percentage, 1.5 dp stroke.
 - Favourites: 20 sp, 48 dp pitch, 20 dp left margin, vertically centred between
