@@ -680,7 +680,7 @@ class _TerminalHeader extends StatelessWidget {
             height: 1.2,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 12),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
