@@ -162,8 +162,8 @@ void main() {
     await tester.pump();
 
     final after = tester.getRect(down);
-    // viewInsets 300 - clearance 162 = 138 dp lift.
-    expect(before.top - after.top, closeTo(138, 0.01));
+    // viewInsets 300 - clearance 118 = 182 dp lift.
+    expect(before.top - after.top, closeTo(182, 0.01));
     // The keyboard top is at 780 - 300 = 480; down now ends 14 dp above it.
     expect(after.bottom, lessThan(480));
     expect(after.bottom, closeTo(466, 0.01));
