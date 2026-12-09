@@ -80,6 +80,7 @@ class TerminalStyle {
     required this.font,
     required this.prompt,
     this.scale = 1.0,
+    this.gap = 24.0,
     this.crt = false,
   });
 
@@ -102,6 +103,9 @@ class TerminalStyle {
 
   /// Type scale, for fonts with different metrics (VT323 is narrow and small).
   final double scale;
+
+  /// Vertical gap between favourite rows, in dp.
+  final double gap;
 
   /// Draw faint CRT scanlines for the phosphor styles.
   final bool crt;
@@ -134,9 +138,9 @@ class TerminalStyle {
     crt: true,
   );
 
-  static const vt220 = TerminalStyle(
-    id: 'vt220',
-    label: 'vt220',
+  static const dos = TerminalStyle(
+    id: 'dos',
+    label: 'dos',
     bg: Color(0xFF080808),
     fg: Color(0xFFE8E8E8),
     muted: Color(0xFF8A8A8A),
@@ -144,8 +148,9 @@ class TerminalStyle {
     surface: Color(0xFF050505),
     accent: Color(0xFFE8E8E8),
     font: 'VT323',
-    prompt: '\$',
-    scale: 1.3,
+    prompt: 'C:\\>',
+    scale: 1.5,
+    gap: 13,
   );
 
   static const solarized = TerminalStyle(
@@ -174,11 +179,13 @@ class TerminalStyle {
     prompt: '\$',
   );
 
-  static const all = [green, amber, vt220, solarized, ubuntu];
+  static const all = [green, amber, dos, solarized, ubuntu];
 
   static TerminalStyle byId(String? id) {
+    // `vt220` was the pre-rename id of the DOS preset.
+    final wanted = id == 'vt220' ? 'dos' : id;
     for (final style in all) {
-      if (style.id == id) return style;
+      if (style.id == wanted) return style;
     }
     return green;
   }
@@ -752,7 +759,9 @@ class _HomePage extends StatelessWidget {
                             onTap: () => onLaunch(favorites[i].package),
                             child: Padding(
                               padding: EdgeInsets.only(
-                                bottom: i == favorites.length - 1 ? 0 : 24,
+                                bottom: i == favorites.length - 1
+                                    ? 0
+                                    : palette.style.gap,
                               ),
                               child: Row(
                                 children: [
@@ -861,9 +870,9 @@ class _TerminalHeader extends StatelessWidget {
             ),
             for (var i = 0; i < 10; i++)
               Container(
-                width: 7,
-                height: 12,
-                margin: const EdgeInsets.only(right: 1.5),
+                width: palette.scaled(7),
+                height: palette.scaled(12),
+                margin: EdgeInsets.only(right: palette.scaled(1.5)),
                 color: i < filled
                     ? palette.fg
                     : palette.muted.withValues(alpha: 0.30),

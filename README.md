@@ -20,7 +20,7 @@ bottom corners, and an alphabetical app list one swipe to the left.
   black (`#000000`) background for OLED; the teal-tinted greys are neutralised
   to match.
 - **variation-terminal** (branch `variation-terminal`) — terminal styling with
-  five selectable presets (green, amber, vt220, solarized, ubuntu) plus paper.
+  five selectable presets (green, amber, dos, solarized, ubuntu) plus paper.
   Each preset has its own palette, bundled typeface, prompt glyph and accent;
   the phosphor presets add faint CRT scanlines. Centred 24 h clock with seconds,
   battery meter, `> app` favourites, `[phone]`/`[camera]` chips, and a matching
@@ -32,7 +32,7 @@ bottom corners, and an alphabetical app list one swipe to the left.
 |---|---|---|---|---|
 | `green` | P1 phosphor `#33FF33` on `#000000` | JetBrains Mono | `>` | CRT scanlines |
 | `amber` | P3 amber `#FFB000` on `#000000` | IBM Plex Mono | `»` | CRT scanlines |
-| `vt220` | P4 page white `#E8E8E8` on `#080808` | VT323 | `$` | DEC bitmap look |
+| `dos` | page white `#E8E8E8` on `#080808` | VT323 | `C:\>` | DOS bitmap look; larger type, 13 dp row gap |
 | `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` | Solarized blue accent |
 | `ubuntu` | aubergine `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | Ubuntu orange accent |
 | `paper` | cream `#F4F2ED` / `#121211` | JetBrains Mono | `>` | light mode |
@@ -108,7 +108,7 @@ The APK is signed with the debug key (fine for local use).
 | `favorites_seed` | int | `2` once the reference order has been seeded |
 | `label_overrides` | JSON string | display-name overrides, `package → label` |
 | `light` | bool | paper palette |
-| `terminal_style` | string | `green`, `amber`, `vt220`, `solarized`, `ubuntu` |
+| `terminal_style` | string | `green`, `amber`, `dos`, `solarized`, `ubuntu` (`vt220` is aliased to `dos`) |
 
 `pm clear dev.ssrinivas.minimal_home` resets everything and re-seeds the reference
 favourites on next start.
