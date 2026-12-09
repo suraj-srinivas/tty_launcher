@@ -1101,7 +1101,7 @@ class _NavPad extends StatelessWidget {
         _PadButton(palette: palette, label: 'enter', onTap: onEnter),
         const SizedBox(height: 8),
         _PadButton(palette: palette, arrow: 3, onTap: onDown, repeat: true),
-        const SizedBox(height: 18),
+        const SizedBox(height: 8),
         if (onLeft != null)
           _PadButton(palette: palette, arrow: 4, onTap: onLeft!),
         if (onLeft != null && onRight != null) const SizedBox(height: 8),
