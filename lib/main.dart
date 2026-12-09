@@ -1598,6 +1598,11 @@ class _AppsPage extends StatefulWidget {
 
 class _AppsPageState extends State<_AppsPage>
     with AutomaticKeepAliveClientMixin {
+  /// The S24's navigation bar (~48 dp) is hidden while the keyboard is up, so
+  /// SafeArea's bottom shrinks and the bottom-anchored pad slides down into the
+  /// keyboard. Lift it by the same amount so enter stays fully tappable.
+  static const double _keyboardPadLift = 48;
+
   final TextEditingController _controller = TextEditingController();
   final FocusNode _searchFocus = FocusNode(debugLabel: 'app search');
   final ScrollController _scroll = ScrollController();
@@ -1756,6 +1761,7 @@ class _AppsPageState extends State<_AppsPage>
     super.build(context);
     final p = widget.palette;
     final apps = _filteredApps;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 30),
@@ -1953,12 +1959,17 @@ class _AppsPageState extends State<_AppsPage>
                   const SizedBox(width: 14),
                   Align(
                     alignment: Alignment.bottomRight,
-                    child: _NavPad(
-                      palette: p,
-                      onUp: () => _move(-1, apps),
-                      onEnter: () => _enter(apps),
-                      onDown: () => _move(1, apps),
-                      onLeft: widget.onLeft,
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        bottom: keyboardOpen ? _keyboardPadLift : 0,
+                      ),
+                      child: _NavPad(
+                        palette: p,
+                        onUp: () => _move(-1, apps),
+                        onEnter: () => _enter(apps),
+                        onDown: () => _move(1, apps),
+                        onLeft: widget.onLeft,
+                      ),
                     ),
                   ),
                 ],

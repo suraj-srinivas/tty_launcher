@@ -143,7 +143,10 @@ the application id casually — it looks like a new app and resets both.
 - Alphabetical list, `[A]` headers (10 sp), rows 15 sp with 1 dp vertical padding.
   Rows are **not tappable**; the pad moves the inverse cursor and `enter`
   launches. `up`/`down` auto-repeat as above.
-- Pad has `up`, `enter`, `down`, then a single `left` arrow.
+- Pad has `up`, `enter`, `down`, then a single `left` arrow. While the keyboard
+  is up the whole pad lifts 48 dp: the 3-button navigation bar is hidden, which
+  otherwise shrinks SafeArea and pulls the bottom-anchored pad into the keyboard.
+  This keeps `enter` fully visible and tappable while typing.
 - Touch scrolling is allowed but the cursor follows it: during a drag and at
   scroll end the selection snaps to the row nearest the viewport centre, so it can
   never scroll away. Pad-driven `ensureVisible` suspends that sync.

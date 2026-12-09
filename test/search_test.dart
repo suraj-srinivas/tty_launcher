@@ -139,4 +139,22 @@ void main() {
     );
     expect(find.text('Camera'), findsOneWidget);
   });
+
+  testWidgets('pad lifts while the keyboard is present', (tester) async {
+    await pumpLauncher(tester);
+    await showApps(tester);
+
+    final enter = semantic('enter');
+    final before = tester.getRect(enter);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump();
+
+    expect(before.top - tester.getRect(enter).top, closeTo(48, 0.01));
+
+    tester.view.resetViewInsets();
+    await tester.pump();
+    expect(tester.getRect(enter).top, closeTo(before.top, 0.01));
+  });
 }
