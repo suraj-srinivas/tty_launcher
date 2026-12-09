@@ -144,7 +144,7 @@ the application id casually — it looks like a new app and resets both.
   (`surface`, 1 dp `line`, 10 dp radius), filling the space from the search box
   to the 8 dp bottom inset. The page uses 16 dp side padding (same as home), so
   the card fills the previous left margin. The settings key lives outside the
-  card, below the left arrow. `[A]` headers stay 11 sp; rows are 16 sp at 1.6
+  card, below the left arrow, and is bottom-aligned with the card. `[A]` headers stay 11 sp; rows are 16 sp at 1.6
   line height; the
   selected row is `> app` in accent bold with a blinking block cursor, idle rows
   have a leading space. Rows are **not tappable**; the pad moves the cursor and
@@ -316,6 +316,11 @@ Ubuntu Mono UFL. Add new presets only with a licence.
     wider VT323 labels reflowed it to 4+2 and shifted every chip. Keep the grid.
 17. **Paper mode accent**: use `Palette.accent`, not `style.accent` (white-on-cream
     bug).
+18. **A lazy `ListView` cannot reveal an unbuilt row.** Wrapping the apps cursor
+    from the first to the last item left the selection off-screen because the
+    target row's `GlobalKey` had no context. In `_move`, when the index wraps,
+    jump to `maxScrollExtent` (or `0` on the reverse wrap) first; normal
+    one-step moves can keep using `ensureVisible`.
 
 ## 10. Verifying without eyes on the screen
 

@@ -1944,10 +1944,23 @@ class _AppsPageState extends State<_AppsPage>
   void _move(int delta, List<AppEntry> items) {
     if (items.isEmpty) return;
     final current = _selected.value.clamp(0, items.length - 1);
-    final next = (current + delta) % items.length;
-    _selected.value = next < 0 ? next + items.length : next;
-    final key = _rowKey(items[_selected.value].package);
+    final raw = current + delta;
+    final wrapped = raw < 0 || raw >= items.length;
+    final next = raw % items.length;
+    final target = next < 0 ? next + items.length : next;
+    _selected.value = target;
+    final key = _rowKey(items[target].package);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      if (wrapped) {
+        // The target row is outside the lazy builder's cache, so its key has
+        // no context. Jump to the end/start first; that builds and shows it.
+        _suspendSync = true;
+        _suppressSyncUntilMs = DateTime.now().millisecondsSinceEpoch + 400;
+        _scroll.jumpTo(target == 0 ? 0.0 : _scroll.position.maxScrollExtent);
+        _suspendSync = false;
+        return;
+      }
       final context = key.currentContext;
       if (context == null) return;
       final renderObject = context.findRenderObject();
@@ -2138,7 +2151,8 @@ class _AppsPageState extends State<_AppsPage>
             const SizedBox(height: 14),
             Expanded(
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+                // Stretch so the card and the right column share a bottom edge.
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
                     // The pad and search field do not depend on the cursor;

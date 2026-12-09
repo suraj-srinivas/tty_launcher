@@ -34,7 +34,8 @@ app list. Control keys carry minimal [Lucide](https://lucide.dev) line icons.
 - **Screen 2** — a boxed inline search above the alphabetical app list, which
   sits in the **same terminal card** as screen 1 and uses the same 16 dp side
   margins (selection is `>` + a blinking cursor). The settings key sits below
-  the left arrow, in the right column, at the same size. Driven by the same pad
+  the left arrow, in the right column, at the same size and bottom-aligned with
+  the card. Driven by the same pad
   (single `left` arrow to go back).
   The whole search box focuses the field; the `x` has a 44 dp target, and
   tapping outside the box dismisses the keyboard. Typing filters live; dragging

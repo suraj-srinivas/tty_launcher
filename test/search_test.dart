@@ -173,6 +173,66 @@ void main() {
     expect(tester.getRect(down).top, closeTo(before.top, 0.01));
   });
 
+  testWidgets('wrapping up from the first app reveals the last', (
+    tester,
+  ) async {
+    await pumpLauncher(tester);
+    await showApps(tester);
+
+    final listScroll = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(Scrollable),
+    );
+    final state = tester.state<ScrollableState>(listScroll);
+    expect(state.position.pixels, 0);
+
+    await tester.tap(semantic('up'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(state.position.pixels, greaterThan(0));
+  });
+
+  testWidgets('home wrapping up from the first app reveals the last', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'favorites_seed': 2,
+      'favorites': [
+        'com.google.android.calendar',
+        'com.whatsapp',
+        'com.google.android.apps.maps',
+        'com.google.android.gm',
+        'com.spotify.music',
+        'com.google.android.apps.bard',
+        'com.anthropic.claude',
+        'xyz.chatboxapp.chatbox',
+        'com.android.settings',
+        'com.Slack',
+        'com.samsung.android.messaging',
+      ],
+    });
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await pumpLauncher(tester);
+
+    final cardScroll = find.descendant(
+      of: find.byType(SingleChildScrollView),
+      matching: find.byType(Scrollable),
+    );
+    final state = tester.state<ScrollableState>(cardScroll);
+    expect(state.position.pixels, 0);
+
+    await tester.tap(semantic('up'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(state.position.pixels, greaterThan(0));
+  });
+
   testWidgets('home card caps at ten rows and the pad scrolls the rest', (
     tester,
   ) async {
