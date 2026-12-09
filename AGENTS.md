@@ -69,9 +69,10 @@ opened. If the connection drops, re-pair with a fresh code and find the ports vi
 `adb mdns services` (`_adb-tls-pairing._tcp` then `_adb-tls-connect._tcp`). A
 stale pairing port fails immediately.
 
-The device has **no secure lock** configured, so `KEYCODE_WAKEUP` usually returns
-straight to the launcher. On a real keyguard, use `KEYCODE_POWER` → wait →
-`KEYCODE_WAKEUP`.
+The device now has a **secure lock credential** (noted 2026-12-09). ADB input
+cannot get past it: unlock the phone by hand before bringing the launcher to the
+front for screenshots or memory measurements. `KEYCODE_WAKEUP` only lights the
+lock screen.
 
 ## 4. Build, deploy, default home
 
