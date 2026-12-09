@@ -119,8 +119,10 @@ the application id casually — it looks like a new app and resets both.
   and a single `right` arrow. The page arrow sits **88 dp below `down`** so a
   stray press on `down` cannot hit it; it lands midway between `down` and the
   phone/camera row. `up`/`down` fire immediately, auto-repeat while held (350 ms
-  delay, then 110 ms). `enter` and page arrows fire on release. Haptics:
-  selection click per initial step, light impact for enter/actions.
+  delay, then 110 ms). `enter` and page arrows fire on release. The page arrows
+  are **unboxed** and drawn in `muted` (not the accent) so they read as secondary
+  controls; pressing shows a faint 10% foreground wash. Haptics: selection click
+  per initial step, light impact for enter/actions.
 - Bottom: icon keycaps **phone** and **camera** (118×52 dp). Missing dialer/camera
   falls back to opening the apps page.
 - Long-press anywhere opens settings. Swipe gestures do nothing.

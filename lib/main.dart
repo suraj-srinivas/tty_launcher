@@ -1274,6 +1274,7 @@ class _NavPad extends StatelessWidget {
             arrow: 4,
             onTap: onLeft!,
             actOnRelease: true,
+            boxed: false,
           ),
         if (onLeft != null && onRight != null) const SizedBox(height: 8),
         if (onRight != null)
@@ -1282,6 +1283,7 @@ class _NavPad extends StatelessWidget {
             arrow: 2,
             onTap: onRight!,
             actOnRelease: true,
+            boxed: false,
           ),
       ],
     );
@@ -1295,6 +1297,7 @@ class _PadButton extends StatefulWidget {
     this.arrow = 0,
     this.repeat = false,
     this.actOnRelease = false,
+    this.boxed = true,
   });
 
   final Palette palette;
@@ -1307,6 +1310,9 @@ class _PadButton extends StatefulWidget {
 
   /// Fire [onTap] on release instead of press (safer for enter/back/forward).
   final bool actOnRelease;
+
+  /// Draw the keycap frame. Page arrows are deliberately unboxed and muted.
+  final bool boxed;
   final VoidCallback onTap;
 
   @override
@@ -1362,6 +1368,20 @@ class _PadButtonState extends State<_PadButton> {
     // recogniser lose the arena (onTapCancel) and that used to kill the repeat.
     // The outer GestureDetector claims the long press so the page's
     // long-press-to-settings cannot steal it.
+    final icon = ColorFiltered(
+      colorFilter: ColorFilter.mode(
+        _pressed
+            ? (widget.boxed ? p.bg : p.fg)
+            : (widget.boxed ? p.accent : p.muted),
+        BlendMode.srcIn,
+      ),
+      child: Image.asset(
+        _padAssets[widget.arrow]!,
+        width: 24,
+        height: 24,
+        filterQuality: FilterQuality.high,
+      ),
+    );
     final semanticsLabel = switch (widget.arrow) {
       1 => 'up',
       2 => 'right',
@@ -1380,24 +1400,27 @@ class _PadButtonState extends State<_PadButton> {
         onPointerDown: (_) => _begin(),
         onPointerUp: (_) => _end(),
         onPointerCancel: (_) => _end(cancelled: true),
-        child: _KeySurface(
-          palette: p,
-          pressed: _pressed,
-          width: 74,
-          height: 56,
-          child: ColorFiltered(
-            colorFilter: ColorFilter.mode(
-              _pressed ? p.bg : p.accent,
-              BlendMode.srcIn,
-            ),
-            child: Image.asset(
-              _padAssets[widget.arrow]!,
-              width: 24,
-              height: 24,
-              filterQuality: FilterQuality.high,
-            ),
-          ),
-        ),
+        child: widget.boxed
+            ? _KeySurface(
+                palette: p,
+                pressed: _pressed,
+                width: 74,
+                height: 56,
+                child: icon,
+              )
+            : AnimatedContainer(
+                duration: const Duration(milliseconds: 90),
+                width: 74,
+                height: 56,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: _pressed
+                      ? p.fg.withValues(alpha: 0.10)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                child: icon,
+              ),
       ),
       ),
     );
