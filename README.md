@@ -23,11 +23,11 @@ app list. Control keys carry minimal [Lucide](https://lucide.dev) line icons.
 
 - **Screen 1** — a large 24 h clock with seconds, date, and battery bar with
   percentage (a lightning bolt appears while charging). Below it, a boxed
-  terminal card with a `$ ls ~/apps` prompt and the favourites. Nothing in the
-  list is tappable: the right-hand pad moves a `>` accent cursor and a blinking
-  block cursor, and `enter` launches. `up`/`down` auto-repeat while held. The card
-  and pad sit under the header; the pad is bottom-aligned with the card. The home
-  page arrow is a boxed `right` key 20 dp below `down`.
+  terminal card with the favourites. Nothing in the list is tappable: the
+  right-hand pad moves a `>` accent cursor and a blinking block cursor, and
+  `enter` launches. `up`/`down` auto-repeat while held. The card and pad sit
+  under the header; the pad is vertically centred against the card. The home page
+  arrow is a boxed `right` key 20 dp below `down`.
 - **Screen 2** — a boxed inline search and the alphabetical app list, driven by
   the same pad (single `left` arrow to go back). The whole search box focuses the
   field; the `x` has a 44 dp target, and tapping outside the box dismisses the

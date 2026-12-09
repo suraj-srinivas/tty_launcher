@@ -111,17 +111,18 @@ the application id casually — it looks like a new app and resets both.
   charging, a painted lightning bolt appears in the preset accent. Polled every
   5 s.
 - Favourites live in a **boxed terminal card**: `surface` fill, 1 dp `line`
-  border, 10 dp radius, 18/20 dp padding. A prompt line (`$ ls ~/apps`; the
-  preset prompt replaces `$`) sits above the list. Rows are 16 sp at 1.6 line
-  height; the Ubuntu preset lowercases app labels. The selected row is `> app`
-  in accent bold with a blinking block cursor, idle rows have a leading space.
-  Rows are **not tappable**.
-- The card and pad sit directly under the header; the pad is bottom-aligned with
-  the card, and the empty space falls above the bottom keys. Home pad: 62×60
-  keycaps, 12 dp gaps, Lucide 26 px icons; `enter` has an accent border. The page
-  `right` key is boxed and **20 dp below `down`**. `up`/`down` fire on press and
-  auto-repeat (350 ms, then 110 ms); `enter`/page keys fire on release. Haptics:
-  selection click per initial step, light impact for enter/actions.
+  border, 10 dp radius, 18/20 dp padding. There is no prompt line; the card is
+  just the app list. Rows are 16 sp at 1.6 line height; the Ubuntu preset
+  lowercases app labels. The selected row is `> app` in accent bold with a
+  blinking block cursor, idle rows have a leading space. Rows are **not
+  tappable**.
+- The card and pad sit directly under the header; the pad is **vertically
+  centred against the card**, and the empty space falls above the bottom keys.
+  Home pad: 62×60 keycaps, 12 dp gaps, Lucide 26 px icons; `enter` has an accent
+  border. The page `right` key is boxed and **20 dp below `down`**. `up`/`down`
+  fire on press and auto-repeat (350 ms, then 110 ms); `enter`/page keys fire on
+  release. Haptics: selection click per initial step, light impact for
+  enter/actions.
 - Bottom: icon keycaps **phone** and **camera** (150×60 dp). Missing
   dialer/camera falls back to opening the apps page.
 - Long-press anywhere opens settings. Swipe gestures do nothing.
@@ -175,7 +176,7 @@ All UI is `lib/main.dart` (~1.95k lines, one file):
 | `Launcher` / `_LauncherState` | App list, favourites (cached rows + package→entry map), page index, home cursor (`ValueNotifier`), settings callbacks. **No per-second state** |
 | `_TerminalHeader` | Stateful, lifecycle-aware: owns the 1 s clock and 5 s battery poll; stops on pause, restarts on resume. Sits behind a `RepaintBoundary` |
 | `_HomePage` | Header + boxed `_FavoriteCard` + `_NavPad` + phone/camera keycaps; the cursor `ValueNotifier` rebuilds only the card rows |
-| `_FavoriteCard` / `_FavoriteRow` | Terminal panel with the `ls ~/apps` prompt; selected row is accent `> app` with a `_BlinkingCursor` |
+| `_FavoriteCard` / `_FavoriteRow` | Terminal panel of app rows; selected row is accent `> app` with a `_BlinkingCursor` |
 | `_BlinkingCursor` | 1 Hz block cursor; `RepaintBoundary`-isolated, stops on pause and when the card is disposed |
 | `_NavPad` / `_PadButton` | Control column (up/enter/down + optional left/right); repeat and release-to-act logic; geometry configurable (62×60 home, 74×56 apps) |
 | `_KeySurface` | Shared keycap shell: single 1 px frame, 8 dp radius, 6% foreground wash; pressed = 14% wash; optional accent border for enter |

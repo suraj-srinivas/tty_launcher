@@ -854,7 +854,8 @@ class _HomePage extends StatelessWidget {
                     return Align(
                       alignment: Alignment.topCenter,
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                        // Centre the pad against the card, not its bottom edge.
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Expanded(
                             child: _FavoriteCard(
@@ -1274,7 +1275,7 @@ TextStyle _cardStyle(Palette p, Color color, {bool bold = false}) => TextStyle(
   fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
 );
 
-/// The boxed terminal panel: a prompt line plus one line per favourite.
+/// The boxed terminal panel: one line per favourite, with no prompt line.
 class _FavoriteCard extends StatelessWidget {
   const _FavoriteCard({
     required this.palette,
@@ -1306,14 +1307,6 @@ class _FavoriteCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('${p.style.prompt} ', style: _cardStyle(p, p.accent)),
-                  Text('ls ~/apps', style: _cardStyle(p, p.muted)),
-                ],
-              ),
-              const SizedBox(height: 4),
               ValueListenableBuilder<int>(
                 valueListenable: selected,
                 builder: (context, rawIndex, _) {
