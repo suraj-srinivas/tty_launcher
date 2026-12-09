@@ -873,11 +873,11 @@ class _HomePage extends StatelessWidget {
                             onEnter: onEnter,
                             onDown: onDown,
                             onRight: onRight,
-                            keyWidth: 62,
-                            keyHeight: 60,
+                            keyWidth: _homeKeyWidth,
+                            keyHeight: _homeKeyHeight,
                             iconSize: 26,
-                            gap: 12,
-                            pageGap: 20,
+                            gap: _homeKeyGap,
+                            pageGap: _homePageGap,
                             boxPageKey: true,
                             bottomPad: 0,
                             emphasizeEnter: true,
@@ -918,7 +918,7 @@ class _HomePage extends StatelessWidget {
   }
 }
 
-/// Terminal header: 24-hour clock with seconds, date, and a battery meter.
+/// Terminal header: 24-hour clock (hh:mm), date, and a battery meter.
 ///
 /// Self-contained: owns its 1 s clock and 5 s battery poll, and stops both when
 /// the app is not resumed, so the rest of the launcher never rebuilds per tick.
@@ -1038,7 +1038,7 @@ class _TerminalHeaderState extends State<_TerminalHeader>
 
   static String _formatTime(DateTime now) {
     String two(int value) => value.toString().padLeft(2, '0');
-    return '${two(now.hour)}:${two(now.minute)}:${two(now.second)}';
+    return '${two(now.hour)}:${two(now.minute)}';
   }
 
   static String _formatDate(DateTime now) {
@@ -1269,15 +1269,29 @@ class _TerminalActionState extends State<_TerminalAction> {
   }
 }
 
+const double _favoriteFontSize = 16;
+const double _favoriteLineHeight = 1.6;
+const double _homeKeyWidth = 62;
+const double _homeKeyHeight = 60;
+const double _homeKeyGap = 12;
+const double _homePageGap = 20;
+// Four keys plus the three gaps between them.
+const double _homePadHeight =
+    _homeKeyHeight * 4 + _homeKeyGap * 2 + _homePageGap;
+const double _cardPadTop = 14;
+const double _cardPadBottom = 12;
+const double _cardPadX = 18;
+
 TextStyle _cardStyle(Palette p, Color color, {bool bold = false}) => TextStyle(
   color: color,
-  fontSize: p.scaled(16),
-  height: 1.6,
+  fontSize: p.scaled(_favoriteFontSize),
+  height: _favoriteLineHeight,
   fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
 );
 
-/// The boxed terminal panel: one line per favourite, with no prompt line.
-class _FavoriteCard extends StatelessWidget {
+/// The boxed terminal panel. It shows at most [_maxVisibleFavorites] rows; the
+/// rest are reachable by scrolling (touch or the pad).
+class _FavoriteCard extends StatefulWidget {
   const _FavoriteCard({
     required this.palette,
     required this.favorites,
@@ -1291,10 +1305,79 @@ class _FavoriteCard extends StatelessWidget {
   final double maxHeight;
 
   @override
+  State<_FavoriteCard> createState() => _FavoriteCardState();
+}
+
+class _FavoriteCardState extends State<_FavoriteCard> {
+  final Map<int, GlobalKey> _rowKeys = {};
+  int _lastIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastIndex = widget.selected.value;
+    widget.selected.addListener(_onSelected);
+    // Returning to a selection below the fold should scroll it into view once
+    // the first frame has built the row keys. For visible rows this is a no-op.
+    if (_lastIndex > 0) _scheduleReveal(_lastIndex, down: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant _FavoriteCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.selected, widget.selected)) {
+      oldWidget.selected.removeListener(_onSelected);
+      _lastIndex = widget.selected.value;
+      widget.selected.addListener(_onSelected);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.selected.removeListener(_onSelected);
+    super.dispose();
+  }
+
+  void _onSelected() {
+    final index = widget.selected.value;
+    if (index == _lastIndex) return;
+    final down = index > _lastIndex;
+    _lastIndex = index;
+    _scheduleReveal(index, down: down);
+  }
+
+  void _scheduleReveal(int index, {required bool down}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final context = _rowKeys[index]?.currentContext;
+      final renderObject = context?.findRenderObject();
+      final scrollable = context == null ? null : Scrollable.maybeOf(context);
+      if (renderObject == null || scrollable == null) return;
+      // keepVisible… only scrolls when the row is actually outside the card.
+      scrollable.position.ensureVisible(
+        renderObject,
+        alignmentPolicy: down
+            ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+            : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  GlobalKey _rowKey(int index) =>
+      _rowKeys.putIfAbsent(index, () => GlobalKey());
+
+  @override
   Widget build(BuildContext context) {
-    final p = palette;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
+    final p = widget.palette;
+    final cardHeight = widget.maxHeight < _homePadHeight
+        ? widget.maxHeight
+        : _homePadHeight;
+    final viewportHeight = (cardHeight - _cardPadTop - _cardPadBottom - 2)
+        .clamp(0.0, double.infinity);
+    return SizedBox(
+      height: cardHeight,
       child: Container(
         decoration: BoxDecoration(
           color: p.surface,
@@ -1302,34 +1385,49 @@ class _FavoriteCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
         ),
         clipBehavior: Clip.antiAlias,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ValueListenableBuilder<int>(
-                valueListenable: selected,
-                builder: (context, rawIndex, _) {
-                  final index = favorites.isEmpty
-                      ? 0
-                      : rawIndex.clamp(0, favorites.length - 1);
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var i = 0; i < favorites.length; i++)
-                        _FavoriteRow(
-                          palette: p,
-                          label: favorites[i].label,
-                          selected: i == index,
-                        ),
-                    ],
-                  );
-                },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: _cardPadTop),
+            SizedBox(
+              height: viewportHeight,
+              child: SingleChildScrollView(
+                // Touch scrolling is disabled inside the drawer; the pad
+                // reveals rows with ensureVisible as the selection moves.
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: _cardPadX),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ValueListenableBuilder<int>(
+                      valueListenable: widget.selected,
+                      builder: (context, rawIndex, _) {
+                        final index = widget.favorites.isEmpty
+                            ? 0
+                            : rawIndex.clamp(0, widget.favorites.length - 1);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (var i = 0; i < widget.favorites.length; i++)
+                              _FavoriteRow(
+                                key: _rowKey(i),
+                                palette: p,
+                                label: widget.favorites[i].label,
+                                selected: i == index,
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: _cardPadBottom),
+          ],
         ),
       ),
     );
@@ -1340,6 +1438,7 @@ class _FavoriteCard extends StatelessWidget {
 /// a leading space and the app label.
 class _FavoriteRow extends StatelessWidget {
   const _FavoriteRow({
+    super.key,
     required this.palette,
     required this.label,
     required this.selected,

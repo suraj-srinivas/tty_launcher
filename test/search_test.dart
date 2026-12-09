@@ -35,6 +35,11 @@ void main() {
                   {'package': 'com.sec.android.app.camera', 'label': 'Camera'},
                   {'package': 'com.android.chrome', 'label': 'Chrome'},
                   {'package': 'com.android.settings', 'label': 'Settings'},
+                  {'package': 'com.Slack', 'label': 'Slack'},
+                  {
+                    'package': 'com.samsung.android.messaging',
+                    'label': 'Messages',
+                  },
                 ];
               case 'batteryStatus':
                 return {'level': 72, 'charging': true};
@@ -165,5 +170,55 @@ void main() {
     tester.view.resetViewInsets();
     await tester.pump();
     expect(tester.getRect(down).top, closeTo(before.top, 0.01));
+  });
+
+  testWidgets('home card caps at ten rows and the pad scrolls the rest', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'favorites_seed': 2,
+      'favorites': [
+        'com.google.android.calendar',
+        'com.whatsapp',
+        'com.google.android.apps.maps',
+        'com.google.android.gm',
+        'com.spotify.music',
+        'com.google.android.apps.bard',
+        'com.anthropic.claude',
+        'xyz.chatboxapp.chatbox',
+        'com.android.settings',
+        'com.Slack',
+        'com.samsung.android.messaging',
+      ],
+    });
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await pumpLauncher(tester);
+
+    final cardScroll = find.descendant(
+      of: find.byType(SingleChildScrollView),
+      matching: find.byType(Scrollable),
+    );
+    final state = tester.state<ScrollableState>(cardScroll);
+    expect(state.position.maxScrollExtent, greaterThan(0));
+    expect(state.position.pixels, 0);
+
+    // Touch is disabled inside the drawer.
+    await tester.drag(cardScroll, const Offset(0, -120));
+    await tester.pump();
+    expect(state.position.pixels, 0);
+
+    for (var i = 0; i < 10; i++) {
+      await tester.tap(semantic('down'));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    // The reveal callback is scheduled after the frame that selected row 10,
+    // then the 140 ms scroll animation needs another frame to run.
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(state.position.pixels, greaterThan(0));
   });
 }

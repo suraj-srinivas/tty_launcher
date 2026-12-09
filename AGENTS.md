@@ -106,16 +106,18 @@ the application id casually — it looks like a new app and resets both.
 
 ### Screen 1 — favourites
 
-- Centred header: 24 h clock with seconds (56 sp, bold), short date (`Wed 09
-  Dec 2026`, 14 sp), and the battery bar plus percentage (14 sp). While
-  charging, a painted lightning bolt appears in the preset accent. Polled every
-  5 s.
+- Centred header: 24 h clock, **hh:mm** (56 sp, bold), short date (`Wed 09 Dec
+  2026`, 14 sp), and the battery bar plus percentage (14 sp). While charging, a
+  painted lightning bolt appears in the preset accent. Polled every 5 s.
 - Favourites live in a **boxed terminal card**: `surface` fill, 1 dp `line`
-  border, 10 dp radius, 18/20 dp padding. There is no prompt line; the card is
-  just the app list. Rows are 16 sp at 1.6 line height; the Ubuntu preset
-  lowercases app labels. The selected row is `> app` in accent bold with a
-  blinking block cursor, idle rows have a leading space. Rows are **not
-  tappable**.
+  border, 10 dp radius, 18 dp horizontal padding. There is no prompt line; the
+  card is just the app list. Its height is **exactly the four-key pad height**
+  (284 dp), so at default type it shows 10 rows. Extra favourites are below the
+  fold and the pad auto-reveals the selected row as the cursor moves; **touch
+  scrolling is disabled inside the card**. Rows are 16 sp at 1.6 line height;
+  the Ubuntu preset lowercases app labels. The selected row is `> app` in accent
+  bold with a blinking block cursor, idle rows have a leading space. Rows are
+  **not tappable**.
 - The card + pad group is **vertically centred between the battery header and the
   phone/camera row**, so the gap above the card equals the gap below it. The pad
   itself is centred against the card. Home pad: 62×60 keycaps, 12 dp gaps, Lucide
@@ -176,7 +178,7 @@ All UI is `lib/main.dart` (~1.95k lines, one file):
 | `Launcher` / `_LauncherState` | App list, favourites (cached rows + package→entry map), page index, home cursor (`ValueNotifier`), settings callbacks. **No per-second state** |
 | `_TerminalHeader` | Stateful, lifecycle-aware: owns the 1 s clock and 5 s battery poll; stops on pause, restarts on resume. Sits behind a `RepaintBoundary` |
 | `_HomePage` | Header + boxed `_FavoriteCard` + `_NavPad` + phone/camera keycaps; the cursor `ValueNotifier` rebuilds only the card rows |
-| `_FavoriteCard` / `_FavoriteRow` | Terminal panel of app rows; selected row is accent `> app` with a `_BlinkingCursor` |
+| `_FavoriteCard` / `_FavoriteRow` | Terminal panel of app rows; height matches the four-key pad (~10 rows at default type); pad-scroll only, touch disabled; selected row is accent `> app` with a `_BlinkingCursor` |
 | `_BlinkingCursor` | 1 Hz block cursor; `RepaintBoundary`-isolated, stops on pause and when the card is disposed |
 | `_NavPad` / `_PadButton` | Control column (up/enter/down + optional left/right); repeat and release-to-act logic; geometry configurable (62×60 home, 74×56 apps) |
 | `_KeySurface` | Shared keycap shell: single 1 px frame, 8 dp radius, 6% foreground wash; pressed = 14% wash; optional accent border for enter |
@@ -236,7 +238,8 @@ plus a blinking block cursor instead.
 
 Typography: clock 56 sp bold; date/battery 14 sp; home rows 16 sp at 1.6 line
 height; apps 15 sp, 1 dp vertical padding; headers 10 sp; 16 dp home side
-padding, 30 dp on the apps page.
+padding, 30 dp on the apps page. The home card is 284 dp tall (the four-key
+pad), with 14 dp top / 12 dp bottom padding; at default type that is 10 rows.
 
 Icons: **Lucide** (ISC) PNG masks in `assets/icons/`, rasterised at 96 px and
 tinted with `ColorFilter.mode(..., BlendMode.srcIn)`; see
@@ -336,10 +339,11 @@ for font loading and `toImage`; the SDK font path is resolved from `FLUTTER_ROOT
 ## 11. Resource rules (keep it lean)
 
 - The clock ticker lives **inside `_TerminalHeader`**. The time, date and
-  battery are separate `ValueNotifier`s: a tick rebuilds the clock `Text`, the
-  date only when the day changes, and the battery row only when level/charging
-  changes. The header sits behind a `RepaintBoundary`, so a tick does not
-  repaint the favourites, pad, keycaps or scanlines.
+  battery are separate `ValueNotifier`s. The clock is hh:mm; the 1 s timer also
+  drives the 5 s battery poll, but the time text only changes at the minute
+  boundary, the date only when the day changes, and the battery row only when
+  level/charging changes. There is no per-second rebuild. The header sits behind
+  a `RepaintBoundary`, so a change does not repaint the card, pad or keycaps.
 - The home cursor is a `ValueNotifier`; a pad move rebuilds only the favourites
   rows. The apps-page cursor does the same for its list, so the search field,
   pad and keycaps are not rebuilt on every move.
@@ -383,8 +387,6 @@ for font loading and `toImage`; the SDK font path is resolved from `FLUTTER_ROOT
 ## 12. Known rough edges / plausible next steps
 
 - No rename UI: `label_overrides` is seeded but not editable in-app.
-- The home card scrolls when there are more favourites than fit; the pad cursor
-  does not auto-scroll it (the seeded/user list is ~11 and fits).
 - Favourites editor is still a tappable list (settings context).
 - Search matches app labels only (no contacts/settings providers).
 - Lock wallpaper is static; re-apply after changing preset.

@@ -21,11 +21,13 @@ app list. Control keys carry minimal [Lucide](https://lucide.dev) line icons.
 
 ## How it works
 
-- **Screen 1** — a large 24 h clock with seconds, date, and battery bar with
+- **Screen 1** — a large 24 h clock (hh:mm), date, and battery bar with
   percentage (a lightning bolt appears while charging). Below it, a boxed
-  terminal card with the favourites. Nothing in the list is tappable: the
-  right-hand pad moves a `>` accent cursor and a blinking block cursor, and
-  `enter` launches. `up`/`down` auto-repeat while held. The card and pad group is
+  terminal card with the favourites. It is the same height as the four-key pad,
+  showing 10 apps at default type; extra favourites are revealed by the pad
+  (touch scrolling is disabled inside the card). Nothing in the list is
+  tappable: the right-hand pad moves a `>` accent cursor and a blinking block
+  cursor, and `enter` launches. `up`/`down` auto-repeat while held. The card and pad group is
   vertically centred between the battery header and the phone/camera row; the pad
   is centred against the card. The home page arrow is a boxed `right` key 20 dp
   below `down`.
@@ -121,10 +123,13 @@ On this device the user has also added Messages and Settings.
 - Search covers app labels only.
 - A launcher cannot restyle One UI's keyguard; the generated wallpaper only
   paints the background behind Samsung's clock.
+- The home card is exactly the four-key pad height (10 rows at default type).
+  Further favourites are revealed by the pad; touch scrolling inside the card is
+  disabled.
 - Clock and battery poll stop while backgrounded; app-list reloads are throttled
   to 15 s and start after the first frame. Cursor moves rebuild only the list
   rows; the clock sits behind a repaint boundary and only rebuilds the text that
-  changed. The home block cursor blinks at 1 Hz in its own repaint boundary and
+  changed. The clock only shows hh:mm, so it rebuilds once a minute. The home block cursor blinks at 1 Hz in its own repaint boundary and
   stops when paused. Keycaps brighten instantly and the wallpaper bitmap is
   recycled.
 - The build opts out of Impeller. On the S24 that measured ~25–30 MB less
