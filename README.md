@@ -12,7 +12,9 @@ On the current branch (`variation-dpad`) it is a terminal UI with a right-hand p
 instead of touch: the first screen shows the clock, date, battery meter and the
 favourite apps; the second is a searchable app list. `up` / `enter` / `down` move
 an inverse-video cursor and launch (hold up/down to keep scrolling), and a single
-arrow per screen moves between them (right on the first, left on the second). Neither list is tappable and page
+arrow per screen moves between them (right on the first, left on the second).
+Dragging the app list with a finger moves the cursor along with it, so the
+selection never leaves the screen. Neither list is tappable and page
 swipes are disabled. Earlier branches (`standard`, `variation-black`,
 `variation-terminal`) retain the 12 h clock ring and touch/swipe interaction.
 

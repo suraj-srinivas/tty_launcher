@@ -105,6 +105,10 @@ the application id casually — it looks like a new app and resets both.
   auto-scrolls to keep the cursor visible.
 - Pad has `up` / `enter` / `down` (up/down auto-repeat while held), then a
   single `left` arrow.
+- **Touch scrolling is allowed**, but the cursor follows it: while you drag (and
+  when the scroll ends) the selection snaps to the row nearest the vertical
+  centre of the viewport, so it can never scroll off-screen. Pad-triggered
+  `ensureVisible` sets `_suspendSync` so it does not fight this.
 - Bottom-right `cfg` button (88×52 dp) opens settings.
 - Page state (query, cursor, scroll) survives switching screens
   (`AutomaticKeepAliveClientMixin`).

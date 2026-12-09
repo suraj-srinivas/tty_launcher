@@ -1280,7 +1280,9 @@ class _AppsPageState extends State<_AppsPage>
     with AutomaticKeepAliveClientMixin {
   final TextEditingController _controller = TextEditingController();
   final Map<String, GlobalKey> _rowKeys = {};
+  final GlobalKey _listKey = GlobalKey();
   bool _focused = false;
+  bool _suspendSync = false;
   String _query = '';
   int _selected = 0;
 
@@ -1320,13 +1322,53 @@ class _AppsPageState extends State<_AppsPage>
       // whole screen twitch sideways and snap back.
       final scrollable = Scrollable.maybeOf(context);
       if (renderObject == null || scrollable == null) return;
-      scrollable.position.ensureVisible(
-        renderObject,
-        alignment: 0.4,
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOut,
-      );
+      _suspendSync = true;
+      scrollable.position
+          .ensureVisible(
+            renderObject,
+            alignment: 0.4,
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOut,
+          )
+          .whenComplete(() => _suspendSync = false);
     });
+  }
+
+  /// When the user scrolls with touch, move the cursor to the row nearest the
+  /// middle of the viewport, so it is always visible.
+  void _syncSelectionToViewport(List<AppEntry> items) {
+    if (items.isEmpty) return;
+    final listBox = _listKey.currentContext?.findRenderObject() as RenderBox?;
+    if (listBox == null || !listBox.hasSize) return;
+    final listTop = listBox.localToGlobal(Offset.zero).dy;
+    final target = listTop + listBox.size.height * 0.5;
+    var bestIndex = -1;
+    var bestDistance = double.infinity;
+    for (var i = 0; i < items.length; i++) {
+      final context = _rowKeys[items[i].package]?.currentContext;
+      final box = context?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) continue;
+      final center = box.localToGlobal(Offset(0, box.size.height / 2)).dy;
+      final distance = (center - target).abs();
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = i;
+      }
+    }
+    if (bestIndex >= 0 && bestIndex != _selected) {
+      setState(() => _selected = bestIndex);
+    }
+  }
+
+  bool _onScroll(ScrollNotification notification, List<AppEntry> items) {
+    if (_suspendSync) return false;
+    if (notification is ScrollUpdateNotification &&
+        notification.dragDetails != null) {
+      _syncSelectionToViewport(items);
+    } else if (notification is ScrollEndNotification) {
+      _syncSelectionToViewport(items);
+    }
+    return false;
   }
 
   void _enter(List<AppEntry> items) {
@@ -1444,7 +1486,10 @@ class _AppsPageState extends State<_AppsPage>
                                   ),
                                 ),
                               )
-                            : ListView.builder(
+                            : NotificationListener<ScrollNotification>(
+                                onNotification: (n) => _onScroll(n, apps),
+                                child: ListView.builder(
+                                key: _listKey,
                                 padding:
                                     const EdgeInsets.only(top: 4, bottom: 24),
                                 itemCount: apps.length,
@@ -1498,6 +1543,7 @@ class _AppsPageState extends State<_AppsPage>
                                     ],
                                   );
                                 },
+                              ),
                               ),
                   ),
                   const SizedBox(width: 14),
