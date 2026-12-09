@@ -794,12 +794,15 @@ class _HomePage extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 14),
-                    _NavPad(
-                      palette: palette,
-                      onUp: onUp,
-                      onEnter: onEnter,
-                      onDown: onDown,
-                      onRight: onRight,
+                    Align(
+                      alignment: Alignment.bottomRight,
+                      child: _NavPad(
+                        palette: palette,
+                        onUp: onUp,
+                        onEnter: onEnter,
+                        onDown: onDown,
+                        onRight: onRight,
+                      ),
                     ),
                   ],
                 ),
@@ -1267,7 +1270,7 @@ class _NavPad extends StatelessWidget {
         ),
         // Keep the page arrows well clear of `down`: a stray press there is
         // easy, and these two are the destructive-feeling keys.
-        const SizedBox(height: 88),
+        const SizedBox(height: 48),
         if (onLeft != null)
           _PadButton(
             palette: palette,
@@ -1285,6 +1288,9 @@ class _NavPad extends StatelessWidget {
             actOnRelease: true,
             boxed: false,
           ),
+        // Bottom spacer mirrors the gap above the arrow, so bottom-aligning the
+        // column puts the arrow midway between `down` and the action row.
+        const SizedBox(height: 48),
       ],
     );
   }
@@ -1785,12 +1791,15 @@ class _AppsPageState extends State<_AppsPage>
                               ),
                   ),
                   const SizedBox(width: 14),
-                  _NavPad(
-                    palette: p,
-                    onUp: () => _move(-1, apps),
-                    onEnter: () => _enter(apps),
-                    onDown: () => _move(1, apps),
-                    onLeft: widget.onLeft,
+                  Align(
+                    alignment: Alignment.bottomRight,
+                    child: _NavPad(
+                      palette: p,
+                      onUp: () => _move(-1, apps),
+                      onEnter: () => _enter(apps),
+                      onDown: () => _move(1, apps),
+                      onLeft: widget.onLeft,
+                    ),
                   ),
                 ],
               ),

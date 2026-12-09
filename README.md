@@ -24,10 +24,10 @@ app list. Control keys carry minimal [Lucide](https://lucide.dev) line icons.
 - **Screen 1** — 24 h clock with seconds, date, and a label-free battery bar (a
   lightning bolt appears while charging). Below it, the favourites. Nothing in
   the list is tappable: the right-hand pad moves an inverse-video cursor and
-  `enter` launches. `up`/`down` auto-repeat while held. The page arrow is set
-  well below `down` (not adjacent), has no keycap frame, and is drawn muted, so it
-  reads as a secondary control; the pad has a single `right` arrow to open the
-  apps screen.
+  `enter` launches. `up`/`down` auto-repeat while held. The pad sits low in the
+  content area for thumb reach; the page arrow is 48 dp below `down` (and 48 dp
+  above the bottom row), has no keycap frame, and is drawn muted, so it reads as a
+  secondary control. The pad has a single `right` arrow to open the apps screen.
 - **Screen 2** — a boxed inline search and the alphabetical app list, driven by
   the same pad (single `left` arrow to go back). Typing filters live; dragging
   the list carries the cursor with it so it never leaves the screen.
