@@ -90,8 +90,9 @@ the application id casually — it looks like a new app and resets both.
 - 8 favourites (seeded; user-editable): Calendar, WhatsApp, Maps, Gmail,
   Spotify, Gemini, Claude, CloudAI. Rows are **not tappable**.
 - Right-hand pad: `up` / `enter` / `down`, then a single `right` arrow.
-  Selection is inverse video; the preset prompt glyph appears only on the
-  selected row (space reserved so text doesn't shift).
+  `up`/`down` **auto-repeat while held** (first repeat after 350 ms, then every
+  110 ms); release stops it. Selection is inverse video; the preset prompt glyph
+  appears only on the selected row (space reserved so text doesn't shift).
 - Bottom: bordered `phone` and `camera` buttons (118×52 dp).
 - Long-press anywhere opens settings. Swipe gestures do nothing.
 
@@ -102,7 +103,8 @@ the application id casually — it looks like a new app and resets both.
 - Alphabetical list with `[A]` section headers. Rows are **not tappable**;
   the same pad moves an inverse-video cursor and `enter` launches. The list
   auto-scrolls to keep the cursor visible.
-- Pad has `up` / `enter` / `down`, then a single `left` arrow.
+- Pad has `up` / `enter` / `down` (up/down auto-repeat while held), then a
+  single `left` arrow.
 - Bottom-right `cfg` button (88×52 dp) opens settings.
 - Page state (query, cursor, scroll) survives switching screens
   (`AutomaticKeepAliveClientMixin`).

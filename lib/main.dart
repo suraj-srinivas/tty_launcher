@@ -1096,11 +1096,11 @@ class _NavPad extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _PadButton(palette: palette, arrow: 1, onTap: onUp),
+        _PadButton(palette: palette, arrow: 1, onTap: onUp, repeat: true),
         const SizedBox(height: 8),
         _PadButton(palette: palette, label: 'enter', onTap: onEnter),
         const SizedBox(height: 8),
-        _PadButton(palette: palette, arrow: 3, onTap: onDown),
+        _PadButton(palette: palette, arrow: 3, onTap: onDown, repeat: true),
         const SizedBox(height: 18),
         if (onLeft != null)
           _PadButton(palette: palette, arrow: 4, onTap: onLeft!),
@@ -1119,6 +1119,7 @@ class _PadButton extends StatefulWidget {
     required this.onTap,
     this.label = '',
     this.arrow = 0,
+    this.repeat = false,
   });
 
   final Palette palette;
@@ -1126,6 +1127,9 @@ class _PadButton extends StatefulWidget {
 
   /// 1 up, 2 right, 3 down, 4 left; 0 to use [label].
   final int arrow;
+
+  /// Hold to keep firing [onTap] (after a short delay, then steadily).
+  final bool repeat;
   final VoidCallback onTap;
 
   @override
@@ -1134,22 +1138,54 @@ class _PadButton extends StatefulWidget {
 
 class _PadButtonState extends State<_PadButton> {
   bool _pressed = false;
+  Timer? _hold;
 
   void _set(bool value) {
     if (_pressed == value) return;
     setState(() => _pressed = value);
   }
 
+  void _begin() {
+    _set(true);
+    widget.onTap();
+    if (!widget.repeat) return;
+    _hold?.cancel();
+    // First repeat after a deliberate hold, then a steady cadence.
+    _hold = Timer(const Duration(milliseconds: 350), () {
+      _hold = Timer.periodic(
+        const Duration(milliseconds: 110),
+        (_) => widget.onTap(),
+      );
+    });
+  }
+
+  void _end() {
+    _set(false);
+    _hold?.cancel();
+    _hold = null;
+  }
+
+  @override
+  void dispose() {
+    _hold?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
+    // Raw pointer events for press/release, because a long hold makes the tap
+    // recogniser lose the arena (onTapCancel) and that used to kill the repeat.
+    // The outer GestureDetector claims the long press so the page's
+    // long-press-to-settings cannot steal it.
     return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => _set(true),
-      onTapCancel: () => _set(false),
-      onTapUp: (_) => _set(false),
-      onTap: widget.onTap,
-      child: AnimatedContainer(
+      onLongPress: () {},
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (_) => _begin(),
+        onPointerUp: (_) => _end(),
+        onPointerCancel: (_) => _end(),
+        child: AnimatedContainer(
         duration: const Duration(milliseconds: 90),
         width: 74,
         height: 56,
@@ -1178,6 +1214,7 @@ class _PadButtonState extends State<_PadButton> {
                   arrow: widget.arrow,
                 ),
               ),
+        ),
       ),
     );
   }
