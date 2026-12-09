@@ -31,12 +31,14 @@ app list. Control keys carry minimal [Lucide](https://lucide.dev) line icons.
   vertically centred between the battery header and the phone/camera row; the pad
   is centred against the card. The home page arrow is a boxed `right` key 20 dp
   below `down`.
-- **Screen 2** — a boxed inline search and the alphabetical app list, driven by
-  the same pad (single `left` arrow to go back). The whole search box focuses the
-  field; the `x` has a 44 dp target, and tapping outside the box dismisses the
-  keyboard. Typing filters live; dragging the list carries the cursor with it so
-  it never leaves the screen. While the keyboard is up the pad lifts so `up`,
-  `enter` and `down` stay tappable. Leaving the screen clears the search.
+- **Screen 2** — a boxed inline search above the alphabetical app list, which
+  sits in the **same terminal card** as screen 1 (selection is `>` + a blinking
+  cursor). Driven by the same pad (single `left` arrow to go back). The whole
+  search box focuses the field; the `x` has a 44 dp target, and tapping outside
+  the box dismisses the keyboard. Typing filters live; dragging the list carries
+  the cursor with it so it never leaves the screen. While the keyboard is up the
+  pad lifts so `up`, `enter` and `down` stay tappable. Leaving the screen clears
+  the search.
 - **Bottom keys** — phone and camera are wide icon keycaps, not text; settings
   is an icon keycap on screen 2. A missing dialer/camera opens the apps screen
   instead.
@@ -54,17 +56,16 @@ app list. Control keys carry minimal [Lucide](https://lucide.dev) line icons.
 
 ## Presets
 
-| id | palette | font | prompt | selection |
-|---|---|---|---|---|
-| `green` | `#33FF33` on black, scanlines | JetBrains Mono | `>` | inverse |
-| `amber` | `#FFB000` on black, scanlines | IBM Plex Mono | `»` | inverse |
-| `dos` | `#E8E8E8` on `#080808`, scanlines | VT323 | `>` | inverse; uppercase listing |
-| `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` | blue `#268BD2` |
-| `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | orange `#E95420`; lowercase listing |
-| `paper` | `#F4F2ED` / `#121211` | JetBrains Mono | — | inverse (light mode) |
+| id | palette | font | prompt |
+|---|---|---|---|
+| `green` | `#33FF33` on black, scanlines | JetBrains Mono | `>` |
+| `amber` | `#FFB000` on black, scanlines | IBM Plex Mono | `»` |
+| `dos` | `#E8E8E8` on `#080808`, scanlines | VT323 | `>` (uppercase listing) |
+| `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` |
+| `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` (lowercase listing) |
+| `paper` | `#F4F2ED` / `#121211` | JetBrains Mono | — |
 
-The **selection** column describes the apps-list cursor; the home card instead
-uses accent text plus a blinking block cursor.
+Selection on both screens is accent `> app` text plus a blinking block cursor.
 
 Fonts and Lucide icon masks are bundled under `assets/` with their licences
 (`assets/fonts/`, `assets/icons/NOTICE.md`).

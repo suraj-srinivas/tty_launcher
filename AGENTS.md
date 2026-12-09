@@ -140,9 +140,13 @@ the application id casually — it looks like a new app and resets both.
   scroll-sync for 300 ms so the cursor cannot be left off-screen.
 - Leaving screen 2 clears an active search and drops the keyboard, so coming
   back always starts from the full alphabetical list.
-- Alphabetical list, `[A]` headers (10 sp), rows 15 sp with 1 dp vertical padding.
-  Rows are **not tappable**; the pad moves the inverse cursor and `enter`
-  launches. `up`/`down` auto-repeat as above.
+- Alphabetical app list inside the **same boxed terminal card** as screen 1
+  (`surface`, 1 dp `line`, 10 dp radius), filling the space between the search
+  box and the settings key. `[A]` headers stay 11 sp; rows are 16 sp at 1.6 line
+  height; the selected row is `> app` in accent bold with a blinking block
+  cursor, idle rows have a leading space. Rows are **not tappable**; the pad
+  moves the cursor and `enter` launches. `up`/`down` auto-repeat as above.
+  Touch scrolling is still allowed here and the cursor follows it.
 - Pad has `up`, `enter`, `down`, then a single boxed `left` arrow (74×56,
   24 px icons, same keycap style as the home `right` key, 20 dp below `down`).
   The pad keeps a 48 dp bottom spacer before the settings key. While the keyboard
@@ -173,8 +177,8 @@ All UI is `lib/main.dart` (~1.95k lines, one file):
 
 | Symbol | Role |
 |---|---|
-| `TerminalStyle` | A preset: id/label, bg/fg/muted/line/surface/accent, optional `selectionBg`/`selectionFg`, font family, prompt glyph, type `scale`, `crt`, `uppercase`/`lowercase`. `TerminalStyle.all` drives the picker; `byId` aliases legacy `vt220` → `dos` |
-| `Palette` | Paper (light) colours or the active preset; resolves `accent`, `selectionBg/Fg`, applies `scaled()` and `label()` |
+| `TerminalStyle` | A preset: id/label, bg/fg/muted/line/surface/accent, font family, prompt glyph, type `scale`, `crt`, `uppercase`/`lowercase`. `TerminalStyle.all` drives the picker; `byId` aliases legacy `vt220` → `dos` |
+| `Palette` | Paper (light) colours or the active preset; resolves `accent`/`headerMuted`, applies `scaled()` and `label()` |
 | `MinimalApp` / `_MinimalAppState` | `MaterialApp`; loads `light` + `terminal_style`, applies the preset font, wraps the tree in `_Scanlines` for CRT presets |
 | `Launcher` / `_LauncherState` | App list, favourites (cached rows + package→entry map), page index, home cursor (`ValueNotifier`), settings callbacks. **No per-second state** |
 | `_TerminalHeader` | Stateful, lifecycle-aware: owns the 1 s clock and 5 s battery poll; stops on pause, restarts on resume. Sits behind a `RepaintBoundary` |
@@ -185,7 +189,7 @@ All UI is `lib/main.dart` (~1.95k lines, one file):
 | `_KeySurface` | Shared keycap shell: single 1 px frame, 8 dp radius, 6% foreground wash; pressed = 14% wash; optional accent border for enter |
 | `_TerminalAction` | Icon keycap (phone/camera/settings) using `_KeySurface`; 24 px Lucide asset tinted to the accent; optional height (60 dp home, 52 dp apps) |
 | `_ActionGlyph` / `_padAssets` | Enum→asset mapping for the eight PNG masks |
-| `_AppsPage` / `_AppsPageState` | Inline search + selectable app list + pad + settings icon; cached filter, scroll-sync and key map |
+| `_AppsPage` / `_AppsPageState` | Inline search + carded app list + pad + settings icon; cached filter, scroll-sync, key map; accent `>` cursor with a `_BlinkingCursor` |
 | `SettingsSheet`, `_Choice`, `_SheetRow` | Fixed 3×2 style grid, lock wallpaper, favourites editor, home-app shortcut |
 | `FavoritesEditor` | Toggle favourites; a normal tappable list (settings context) |
 
@@ -225,22 +229,22 @@ entries (Messages, Settings) from the user editing them — data, not code.
 
 ## 8. Design system
 
-| id | bg / fg | font | prompt | selection | notes |
-|---|---|---|---|---|---|
-| `green` | `#000` / `#33FF33` | JetBrains Mono | `>` | inverse | CRT scanlines |
-| `amber` | `#000` / `#FFB000` | IBM Plex Mono | `»` | inverse | CRT scanlines |
-| `dos` | `#080808` / `#E8E8E8` | VT323 | `>` | inverse | 1.05 scale, uppercase, scanlines |
-| `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` | blue `#268BD2` + base03 | blue accent |
-| `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | orange `#E95420` + aubergine | orange accent, lowercase listing |
-| `paper` | `#F4F2ED` / `#121211` | JetBrains Mono | — | inverse | light mode |
+| id | bg / fg | font | prompt | notes |
+|---|---|---|---|---|
+| `green` | `#000` / `#33FF33` | JetBrains Mono | `>` | CRT scanlines |
+| `amber` | `#000` / `#FFB000` | IBM Plex Mono | `»` | CRT scanlines |
+| `dos` | `#080808` / `#E8E8E8` | VT323 | `>` | 1.05 scale, uppercase, scanlines |
+| `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` | blue accent |
+| `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | orange accent, lowercase listing |
+| `paper` | `#F4F2ED` / `#121211` | JetBrains Mono | — | light mode |
 
-The **selection** column is the apps-list cursor. The home card uses accent text
-plus a blinking block cursor instead.
+Selection on both screens is accent `> app` text plus a blinking block cursor.
 
-Typography: clock 56 sp bold; date/battery 14 sp; home rows 16 sp at 1.6 line
-height; apps 15 sp, 1 dp vertical padding; headers 10 sp; 16 dp home side
-padding, 30 dp on the apps page. The home card is 284 dp tall (the four-key
-pad), with 14 dp top / 12 dp bottom padding; at default type that is 10 rows.
+Typography: clock 56 sp bold; date/battery 14 sp; app rows 16 sp at 1.6 line
+height on both screens; headers 11 sp; 16 dp home side padding, 30 dp on the
+apps page. The home card is 284 dp tall (the four-key pad), with 14 dp top /
+12 dp bottom padding; at default type that is 10 rows. The apps list card fills
+the space above the settings key.
 
 Icons: **Lucide** (ISC) PNG masks in `assets/icons/`, rasterised at 96 px and
 tinted with `ColorFilter.mode(..., BlendMode.srcIn)`; see
@@ -305,7 +309,7 @@ Ubuntu Mono UFL. Add new presets only with a licence.
 16. **The style picker is a fixed 3×2 grid, not a `Wrap`.** With `Wrap`, DOS's
     wider VT323 labels reflowed it to 4+2 and shifted every chip. Keep the grid.
 17. **Paper mode accent**: use `Palette.accent`, not `style.accent` (white-on-cream
-    bug). Selection colours come from `Palette.selectionBg/Fg`.
+    bug).
 
 ## 10. Verifying without eyes on the screen
 
@@ -350,9 +354,10 @@ for font loading and `toImage`; the SDK font path is resolved from `FLUTTER_ROOT
   rows. The apps-page cursor does the same for its list, so the search field,
   pad and keycaps are not rebuilt on every move.
 - The header stops its timer on `inactive`/`paused`, restarts on `resumed`.
-- The home block cursor has its own 1 Hz timer. Only the selected row owns one,
-  it is wrapped in a `RepaintBoundary`, and it stops on pause and when the home
-  page is disposed. Keep the blink isolated; do not animate the card or pad.
+- Each screen has one block cursor with its own 1 Hz timer. It is wrapped in a
+  `RepaintBoundary`, stops on pause, and the apps cursor is only active while
+  page 2 is current (`active`); the home cursor stops when the home page is
+  disposed. Keep the blink isolated; do not animate the card or pad.
 - The terminal card is a plain `surface`/`line` box with a scroll view; keycaps
   use a single frame (no extra layer). The apps page pad geometry is unchanged
   (74×56, 48 dp page gap, 48 dp bottom pad) so the keyboard-clearance calculation

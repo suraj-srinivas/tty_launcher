@@ -88,8 +88,6 @@ class TerminalStyle {
     this.crt = false,
     this.uppercase = false,
     this.lowercase = false,
-    this.selectionBg,
-    this.selectionFg,
   });
 
   final String id;
@@ -120,10 +118,6 @@ class TerminalStyle {
 
   /// Render app labels in lower case, like an `ls` listing.
   final bool lowercase;
-
-  /// Optional inverse-video replacement (Solarized blue, Ubuntu orange).
-  final Color? selectionBg;
-  final Color? selectionFg;
 
   static const green = TerminalStyle(
     id: 'green',
@@ -180,8 +174,6 @@ class TerminalStyle {
     accent: Color(0xFF268BD2),
     font: 'JetBrainsMono',
     prompt: 'λ',
-    selectionBg: Color(0xFF268BD2),
-    selectionFg: Color(0xFF002B36),
   );
 
   static const ubuntu = TerminalStyle(
@@ -196,8 +188,6 @@ class TerminalStyle {
     font: 'UbuntuMono',
     prompt: '\$',
     lowercase: true,
-    selectionBg: Color(0xFFE95420),
-    selectionFg: Color(0xFF300A24),
   );
 
   static const all = [green, amber, dos, solarized, ubuntu];
@@ -231,10 +221,6 @@ class Palette {
   /// Softer secondary colour for the header date and battery.
   Color get headerMuted =>
       light ? muted : Color.alphaBlend(fg.withValues(alpha: 0.35), muted);
-
-  /// Cursor colours; preset-specific where inverse video would be too harsh.
-  Color get selectionBg => light ? fg : (style.selectionBg ?? style.fg);
-  Color get selectionFg => light ? bg : (style.selectionFg ?? style.bg);
 
   /// Type size for the active style's font metrics.
   double scaled(double size) => light ? size : size * style.scale;
@@ -782,6 +768,7 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
                 palette: p,
                 apps: _apps,
                 loaded: _loaded,
+                active: _page == 1,
                 onLaunch: _launch,
                 onSettings: _openSettings,
                 onLeft: () => _goToPage(0),
@@ -1474,9 +1461,12 @@ class _FavoriteRow extends StatelessWidget {
 /// A 1 Hz block cursor. Isolated in a RepaintBoundary so a blink only repaints
 /// the cursor, not the card. The timer stops while the app is paused.
 class _BlinkingCursor extends StatefulWidget {
-  const _BlinkingCursor({required this.color});
+  const _BlinkingCursor({required this.color, this.active = true});
 
   final Color color;
+
+  /// When false the timer is stopped (the owning screen is offstage).
+  final bool active;
 
   @override
   State<_BlinkingCursor> createState() => _BlinkingCursorState();
@@ -1491,7 +1481,18 @@ class _BlinkingCursorState extends State<_BlinkingCursor>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _start();
+    if (widget.active) _start();
+  }
+
+  @override
+  void didUpdateWidget(covariant _BlinkingCursor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active == widget.active) return;
+    if (widget.active) {
+      _start();
+    } else {
+      _stop();
+    }
   }
 
   @override
@@ -1503,7 +1504,7 @@ class _BlinkingCursorState extends State<_BlinkingCursor>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.resumed && widget.active) {
       _start();
     } else {
       _stop();
@@ -1511,6 +1512,7 @@ class _BlinkingCursorState extends State<_BlinkingCursor>
   }
 
   void _start() {
+    if (!widget.active) return;
     _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _on = !_on);
     });
@@ -1846,6 +1848,7 @@ class _AppsPage extends StatefulWidget {
     required this.palette,
     required this.apps,
     required this.loaded,
+    required this.active,
     required this.onLaunch,
     required this.onSettings,
     required this.onLeft,
@@ -1854,6 +1857,10 @@ class _AppsPage extends StatefulWidget {
   final Palette palette;
   final List<AppEntry> apps;
   final bool loaded;
+
+  /// Whether this screen is the current page. Keeps the block cursor timer off
+  /// while the apps page is kept alive behind the home screen.
+  final bool active;
   final ValueChanged<String> onLaunch;
   final VoidCallback onSettings;
   final VoidCallback onLeft;
@@ -2145,85 +2152,108 @@ class _AppsPageState extends State<_AppsPage>
                         if (!widget.loaded) {
                           return const SizedBox.shrink();
                         }
-                        if (apps.isEmpty) {
-                          return Align(
-                            alignment: Alignment.topLeft,
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: 10),
-                              child: Text(
-                                'no matches',
-                                style: TextStyle(
-                                  color: p.muted,
-                                  fontSize: p.scaled(15),
-                                  height: 1.2,
-                                ),
-                              ),
-                            ),
-                          );
-                        }
-                        return NotificationListener<ScrollNotification>(
-                          onNotification: (n) => _onScroll(n, apps),
-                          child: ListView.builder(
-                            key: _listKey,
-                            controller: _scroll,
-                            padding: const EdgeInsets.only(top: 4, bottom: 24),
-                            // Text rows do not need per-row keep-alive or
-                            // layers; this is a launcher list, not a feed.
-                            addAutomaticKeepAlives: false,
-                            addRepaintBoundaries: false,
-                            itemCount: apps.length,
-                            itemBuilder: (context, index) {
-                              final app = apps[index];
-                              final isSelected = index == selected;
-                              final showHeader =
-                                  index == 0 ||
-                                  app.label[0].toUpperCase() !=
-                                      apps[index - 1].label[0].toUpperCase();
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (showHeader)
-                                    Padding(
-                                      padding: EdgeInsets.only(
-                                        top: index == 0 ? 0 : 16,
-                                        bottom: 4,
-                                      ),
-                                      child: Text(
-                                        '[${app.label[0].toUpperCase()}]',
-                                        style: TextStyle(
-                                          color: p.muted,
-                                          fontSize: p.scaled(11),
-                                          letterSpacing: 1,
-                                          height: 1.2,
-                                        ),
-                                      ),
-                                    ),
-                                  Container(
-                                    key: _rowKey(app.package),
-                                    color: isSelected
-                                        ? p.selectionBg
-                                        : Colors.transparent,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 1,
-                                    ),
+                        return Container(
+                          decoration: BoxDecoration(
+                            color: p.surface,
+                            border: Border.all(color: p.line, width: 1),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: apps.isEmpty
+                              ? Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    18,
+                                    14,
+                                    18,
+                                    12,
+                                  ),
+                                  child: Align(
+                                    alignment: Alignment.topLeft,
                                     child: Text(
-                                      p.label(app.label),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: isSelected
-                                            ? p.selectionFg
-                                            : p.fg,
-                                        fontSize: p.scaled(15),
-                                        height: 1.2,
-                                      ),
+                                      'no matches',
+                                      style: _cardStyle(p, p.muted),
                                     ),
                                   ),
-                                ],
-                              );
-                            },
-                          ),
+                                )
+                              : NotificationListener<ScrollNotification>(
+                                  onNotification: (n) => _onScroll(n, apps),
+                                  child: ListView.builder(
+                                    key: _listKey,
+                                    controller: _scroll,
+                                    padding: const EdgeInsets.fromLTRB(
+                                      18,
+                                      14,
+                                      18,
+                                      12,
+                                    ),
+                                    addAutomaticKeepAlives: false,
+                                    addRepaintBoundaries: false,
+                                    itemCount: apps.length,
+                                    itemBuilder: (context, index) {
+                                      final app = apps[index];
+                                      final isSelected = index == selected;
+                                      final showHeader =
+                                          index == 0 ||
+                                          app.label[0].toUpperCase() !=
+                                              apps[index - 1].label[0]
+                                                  .toUpperCase();
+                                      final style = _cardStyle(
+                                        p,
+                                        isSelected ? p.accent : p.fg,
+                                        bold: isSelected,
+                                      );
+                                      return Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          if (showHeader)
+                                            Padding(
+                                              padding: EdgeInsets.only(
+                                                top: index == 0 ? 0 : 16,
+                                                bottom: 4,
+                                              ),
+                                              child: Text(
+                                                '[${app.label[0].toUpperCase()}]',
+                                                style: TextStyle(
+                                                  color: p.muted,
+                                                  fontSize: p.scaled(11),
+                                                  letterSpacing: 1,
+                                                  height: 1.2,
+                                                ),
+                                              ),
+                                            ),
+                                          Container(
+                                            key: _rowKey(app.package),
+                                            child: Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.center,
+                                              children: [
+                                                Text(
+                                                  isSelected ? '> ' : '  ',
+                                                  style: style,
+                                                ),
+                                                Flexible(
+                                                  child: Text(
+                                                    p.label(app.label),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: style,
+                                                  ),
+                                                ),
+                                                if (isSelected)
+                                                  _BlinkingCursor(
+                                                    color: p.accent,
+                                                    active: widget.active,
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      );
+                                    },
+                                  ),
+                                ),
                         );
                       },
                     ),

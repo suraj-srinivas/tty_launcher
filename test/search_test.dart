@@ -80,8 +80,9 @@ void main() {
     final field = find.byType(TextField);
     expect(tester.widget<TextField>(field).focusNode!.hasFocus, isFalse);
 
-    // The prompt is outside the TextField itself; the box wrapper must take it.
-    await tester.tap(find.text('> '));
+    // The search prompt is outside the TextField itself; the box wrapper must
+    // take it. The first '>' is the search prompt, before the list rows.
+    await tester.tap(find.text('> ').first);
     await tester.pump();
 
     expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
