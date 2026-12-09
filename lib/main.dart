@@ -80,7 +80,7 @@ class TerminalStyle {
     required this.font,
     required this.prompt,
     this.scale = 1.0,
-    this.gap = 24.0,
+    this.gap = 14.0,
     this.crt = false,
   });
 
@@ -150,7 +150,7 @@ class TerminalStyle {
     font: 'VT323',
     prompt: '>',
     scale: 1.5,
-    gap: 13,
+    gap: 10,
   );
 
   static const solarized = TerminalStyle(

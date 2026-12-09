@@ -101,10 +101,9 @@ The APK is signed with the debug key (fine for local use).
   palette is the alternate on every branch.
 - Clock: 12-hour with AM/PM, ordinal date (`Tuesday, 8th December`) **inside** the
   168 dp battery ring. The ring is battery percentage, 1.5 dp stroke.
-- Favourites: 20 sp, 48 dp pitch, 20 dp left margin, vertically centred between
-  the clock and the icon row (≈46 dp above, ≈59 dp below the list). Tighter and
-  with more bottom clearance than the reference, which clips its 8th row behind
-  the icons. Phone/camera are filled 24 dp glyphs in the corners.
+- Favourites: 20 sp with a 14 dp row gap (10 dp on `dos`), 20 dp left margin,
+  vertically centred between the clock and the pad. `variation-dpad` tightens
+  the gap since the pad, not direct tapping, drives selection.
 - Apps page: swipe left; letter-sectioned text list, search row on top, cog
   bottom-right. Swipe up on either page opens search. Back always returns home.
 - Long-press the home screen for settings (palette, favourites editor, Home app
