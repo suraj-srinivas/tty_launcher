@@ -22,8 +22,10 @@ bottom corners, and an alphabetical app list one swipe to the left.
 - **variation-dpad** (branch `variation-dpad`) — terminal styling where the
   favourite rows are **not tappable**. A right-hand `up` / `enter` / `down` pad
   moves an inverse-video selection through the list, and `enter` launches the
-  selected app. Everything else (presets, search, apps page) is inherited from
-  `variation-terminal`.
+  selected app. The pad's up/down controls are drawn triangles (font-independent)
+  and the preset prompt glyph (`>`, `$`, `»`, `λ`) is only shown on the selected
+  row, with its space reserved so text does not shift. Everything else (presets,
+  search, apps page) is inherited from `variation-terminal`.
 - **variation-terminal** (branch `variation-terminal`) — terminal styling with
   five selectable presets (green, amber, dos, solarized, ubuntu) plus paper.
   Each preset has its own palette, bundled typeface, prompt glyph and accent;

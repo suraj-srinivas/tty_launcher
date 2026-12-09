@@ -798,7 +798,7 @@ class _HomePage extends StatelessWidget {
                       children: [
                         _PadButton(
                           palette: palette,
-                          label: 'up',
+                          arrow: 1,
                           onTap: onUp,
                         ),
                         const SizedBox(height: 8),
@@ -810,7 +810,7 @@ class _HomePage extends StatelessWidget {
                         const SizedBox(height: 8),
                         _PadButton(
                           palette: palette,
-                          label: 'down',
+                          arrow: -1,
                           onTap: onDown,
                         ),
                       ],
@@ -984,12 +984,15 @@ class _FavoriteRow extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              '${p.style.prompt} ',
-              style: TextStyle(
-                color: selected ? p.bg : p.style.accent,
-                fontSize: p.scaled(19),
-                height: 1.2,
+            Opacity(
+              opacity: selected ? 1 : 0,
+              child: Text(
+                '${p.style.prompt} ',
+                style: TextStyle(
+                  color: p.bg,
+                  fontSize: p.scaled(19),
+                  height: 1.2,
+                ),
               ),
             ),
             Flexible(
@@ -1009,16 +1012,51 @@ class _FavoriteRow extends StatelessWidget {
   }
 }
 
+/// A filled triangular arrow, drawn rather than typed so every preset font
+/// shows the same shape.
+class _ChevronPainter extends CustomPainter {
+  const _ChevronPainter({required this.color, required this.up});
+
+  final Color color;
+  final bool up;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path();
+    if (up) {
+      path
+        ..moveTo(size.width / 2, 1)
+        ..lineTo(size.width - 1, size.height - 1)
+        ..lineTo(1, size.height - 1);
+    } else {
+      path
+        ..moveTo(1, 1)
+        ..lineTo(size.width - 1, 1)
+        ..lineTo(size.width / 2, size.height - 1);
+    }
+    path.close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_ChevronPainter old) =>
+      old.color != color || old.up != up;
+}
+
 /// A touch target for the up / enter / down pad.
 class _PadButton extends StatefulWidget {
   const _PadButton({
     required this.palette,
-    required this.label,
     required this.onTap,
+    this.label = '',
+    this.arrow = 0,
   });
 
   final Palette palette;
   final String label;
+
+  /// 1 for an up arrow, -1 for a down arrow, 0 to use [label].
+  final int arrow;
   final VoidCallback onTap;
 
   @override
@@ -1055,14 +1093,22 @@ class _PadButtonState extends State<_PadButton> {
           ),
           borderRadius: BorderRadius.circular(2),
         ),
-        child: Text(
-          widget.label,
-          style: TextStyle(
-            color: _pressed ? p.bg : p.muted,
-            fontSize: p.scaled(14),
-            height: 1.2,
-          ),
-        ),
+        child: widget.arrow == 0
+            ? Text(
+                widget.label,
+                style: TextStyle(
+                  color: _pressed ? p.bg : p.muted,
+                  fontSize: p.scaled(14),
+                  height: 1.2,
+                ),
+              )
+            : CustomPaint(
+                size: const Size(18, 14),
+                painter: _ChevronPainter(
+                  color: _pressed ? p.bg : p.muted,
+                  up: widget.arrow > 0,
+                ),
+              ),
       ),
     );
   }
