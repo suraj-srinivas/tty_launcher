@@ -318,9 +318,10 @@ Ubuntu Mono UFL. Add new presets only with a licence.
     bug).
 18. **A lazy `ListView` cannot reveal an unbuilt row.** Wrapping the apps cursor
     from the first to the last item left the selection off-screen because the
-    target row's `GlobalKey` had no context. In `_move`, when the index wraps,
-    jump to `maxScrollExtent` (or `0` on the reverse wrap) first; normal
-    one-step moves can keep using `ensureVisible`.
+    target row's `GlobalKey` had no context. `maxScrollExtent` is only an estimate
+    while the builder is filling, so one jump can land mid-list; `_move` now
+    retries the end/top jump (up to six frames) until the target row is built,
+    then calls `ensureVisible`. Normal one-step moves still use `ensureVisible`.
 
 ## 10. Verifying without eyes on the screen
 

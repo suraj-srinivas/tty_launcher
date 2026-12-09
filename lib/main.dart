@@ -1952,34 +1952,55 @@ class _AppsPageState extends State<_AppsPage>
     final key = _rowKey(items[target].package);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
-      if (wrapped) {
-        // The target row is outside the lazy builder's cache, so its key has
-        // no context. Jump to the end/start first; that builds and shows it.
-        _suspendSync = true;
-        _suppressSyncUntilMs = DateTime.now().millisecondsSinceEpoch + 400;
-        _scroll.jumpTo(target == 0 ? 0.0 : _scroll.position.maxScrollExtent);
-        _suspendSync = false;
-        return;
-      }
-      final context = key.currentContext;
-      if (context == null) return;
-      final renderObject = context.findRenderObject();
-      // Only scroll the vertical list. `Scrollable.ensureVisible` would also
-      // drag the horizontal PageView toward the 0.4 alignment, which made the
-      // whole screen twitch sideways and snap back.
-      final scrollable = Scrollable.maybeOf(context);
-      if (renderObject == null || scrollable == null) return;
       _suspendSync = true;
-      _suppressSyncUntilMs = DateTime.now().millisecondsSinceEpoch + 400;
-      scrollable.position
-          .ensureVisible(
-            renderObject,
-            alignment: 0.4,
-            duration: const Duration(milliseconds: 160),
-            curve: Curves.easeOut,
-          )
-          .whenComplete(() => _suspendSync = false);
+      _suppressSyncUntilMs = DateTime.now().millisecondsSinceEpoch + 800;
+      if (wrapped) {
+        _revealWrapped(key, target, 0);
+      } else {
+        _revealKey(key);
+      }
     });
+  }
+
+  /// Jump to the end (or top) until a wrapped target is built, then reveal it.
+  /// `maxScrollExtent` is only an estimate for a lazy list, so one jump can
+  /// land mid-list and leave the selected row unbuilt.
+  void _revealWrapped(GlobalKey key, int target, int attempt) {
+    if (!mounted || !_scroll.hasClients) {
+      _suspendSync = false;
+      return;
+    }
+    if (key.currentContext != null) {
+      _revealKey(key);
+      return;
+    }
+    if (attempt >= 6) {
+      _suspendSync = false;
+      return;
+    }
+    _scroll.jumpTo(target == 0 ? 0.0 : _scroll.position.maxScrollExtent);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _revealWrapped(key, target, attempt + 1);
+    });
+  }
+
+  void _revealKey(GlobalKey key) {
+    final context = key.currentContext;
+    final renderObject = context?.findRenderObject();
+    final scrollable = context == null ? null : Scrollable.maybeOf(context);
+    if (renderObject == null || scrollable == null) {
+      _suspendSync = false;
+      return;
+    }
+    // `Scrollable.ensureVisible` walks the PageView too; use the list position.
+    scrollable.position
+        .ensureVisible(
+          renderObject,
+          alignment: 0.4,
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOut,
+        )
+        .whenComplete(() => _suspendSync = false);
   }
 
   /// When the user scrolls with touch, move the cursor to the row nearest the

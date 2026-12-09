@@ -187,10 +187,11 @@ void main() {
     expect(state.position.pixels, 0);
 
     await tester.tap(semantic('up'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
-    expect(state.position.pixels, greaterThan(0));
+    expect(state.position.pixels, closeTo(state.position.maxScrollExtent, 0.1));
   });
 
   testWidgets('home wrapping up from the first app reveals the last', (
