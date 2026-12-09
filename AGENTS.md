@@ -132,7 +132,8 @@ Everything UI is `lib/main.dart` (~1.95k lines, one file):
 | `TerminalStyle` | A preset: id/label, bg/fg/muted/line/surface/accent, font family, prompt glyph, type `scale`, row `gap`, `crt` scanlines flag. `TerminalStyle.all` drives the picker; `byId` aliases legacy `vt220` → `dos` |
 | `Palette` | Light "paper" colours or the active `TerminalStyle`; `scaled()` applies the style's type scale |
 | `MinimalApp` / `_MinimalAppState` | `MaterialApp`; loads `light` + `terminal_style`, applies theme font, wraps the app in `_Scanlines` for CRT presets |
-| `Launcher` / `_LauncherState` | Owns app list, favourites, clock ticker (1 s), battery (every 20 s), page index, home cursor, settings/preset callbacks |
+| `Launcher` / `_LauncherState` | Owns app list, favourites, page index, home cursor, settings/preset callbacks. No per-second state |
+| `_TerminalHeader` | **Stateful and self-contained**: 1 s clock + 5 s battery poll, stops both on pause and restarts on resume |
 | `_HomePage` | Header + favourites + pad + phone/camera |
 | `_TerminalHeader` | Clock / date / battery meter (drawn cells, not glyphs) |
 | `_FavoriteRow` | Inverse-video row; prompt only when selected |
@@ -140,7 +141,7 @@ Everything UI is `lib/main.dart` (~1.95k lines, one file):
 | `_KeySurface` | Shared keycap shell: double-line TUI frame on a 6% foreground wash, inverting to solid on press |
 | `_TerminalAction` | Action keycap (phone/camera/cfg) using `_KeySurface` |
 | `_AppsPage` / `_AppsPageState` | Inline search + selectable app list + pad + cfg |
-| `SearchSheet` | **Legacy** grep overlay, no longer reachable by gesture; only used as a fallback if the dialer/camera package is missing |
+| ~~`SearchSheet`~~ | Removed. If the dialer/camera package is missing the phone/camera keys now open the apps page |
 | `SettingsSheet`, `_Choice`, `_SheetRow` | Style picker (green/amber/dos/solarized/ubuntu/paper), lock wallpaper, favourites editor, home-app shortcut |
 | `FavoritesEditor` | Toggle favourites; still a normal tappable list |
 
@@ -244,11 +245,16 @@ licence file.
     that is not our bug.
 12. Be careful when scripting taps on a real phone: an app *does* launch if you
     hit a pad `enter` by accident (we once opened a banking app during testing).
+    Also, the wireless-charging full-screen animation can appear on wake; force
+    the launcher to the front and screenshot before tapping coordinates.
 13. **`BatteryManager.isCharging()` lies on this One UI build** (returns false
     while `dumpsys battery` reports charging). Read the sticky
     `ACTION_BATTERY_CHANGED` broadcast's `EXTRA_STATUS` instead. Battery is
     polled every 5 s, so simulated state changes take up to 5 s to show.
-14. **Always `adb shell dumpsys battery reset` after faking battery state.**
+14. **`android:allowBackup` is deliberately false.** With it on, Android Auto
+    Backup restored stale SharedPreferences on every reinstall, reverting the
+    selected preset and favourites. Do not re-enable it.
+15. **Always `adb shell dumpsys battery reset` after faking battery state.**
     `dumpsys battery set ac/status/unplug` persists; we once left the phone
     reporting "discharging" on a real wireless charger. `reset` restores the real
     fuel gauge immediately (verify `Wireless powered: true` / `status: 2`).
@@ -286,7 +292,33 @@ offscreen at 360×780 and writes PNGs to `/tmp/opencode/previews/`. It needs
 host font paths under `/home/ssrinivas/development/flutter/...` — fix that if the
 machine changes.
 
-## 11. Known rough edges / plausible next steps
+## 11. Resource rules (keep it lean)
+
+The launcher is always-on home; these rules exist to keep it cheap:
+
+- The clock ticker lives **inside `_TerminalHeader`**, not `Launcher`. Only the
+  header rebuilds each second; the app list and page tree do not. Do not move
+  `_now`/battery back into the Launcher state.
+- The header stops its timer on `inactive`/`paused` and restarts on `resumed`
+  (it is a `WidgetsBindingObserver`). It also refreshes the battery on resume.
+- Battery is polled every 5 s, not per tick, and `setState` only when the level
+  or charging flag actually changed.
+- `getApps` is throttled: `_reload()` skips if the last successful load was under
+  15 s ago. Startup and a long-background resume still refresh. The list is only
+  `setState`-ed if packages/labels actually changed.
+- `SharedPreferences` writes happen only when favourites/seed/label overrides
+  actually changed (`_sameStrings`/`_sameApps`); label overrides are parsed once
+  into `_labelOverrides`.
+- Apps-page scroll sync is throttled to ~16 Hz; programmatic `ensureVisible` sets
+  `_suspendSync` and `_suppressSyncUntil`, so it cannot fight the pad or the
+  horizontal `PageView`.
+- Filtering jumps the list to the top (`_scroll.jumpTo(0)`), otherwise the cursor
+  can be left off-screen after a search.
+- The status bar is re-hidden on every resume (some OEM system UI re-shows it).
+- No per-frame allocations in painters; scanlines are a single `CustomPaint` over
+  the tree and only exist for CRT presets.
+
+## 12. Known rough edges / plausible next steps
 
 - No rename UI: `label_overrides` is seeded but not editable.
 - The favourites editor is still a tappable list (settings context), unlike the
@@ -301,7 +333,7 @@ machine changes.
 - `variation-black` predates the pad and presets; decide whether to rebase or
   retire it.
 
-## 12. Full revert
+## 13. Full revert
 
 ```bash
 adb shell cmd package set-home-activity com.qqlabs.minimalistlauncher/.ui.MainActivity

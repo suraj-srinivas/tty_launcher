@@ -350,13 +350,11 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
 
   List<AppEntry> _apps = const [];
   List<String> _favorites = const [];
-  int _battery = 0;
-  bool _charging = false;
-  DateTime _now = DateTime.now();
   int _page = 0;
   int _selected = 0;
   bool _loaded = false;
-  Timer? _ticker;
+  DateTime? _lastLoad;
+  late final Map<String, String> _labelOverrides;
 
   Palette get p => widget.palette;
 
@@ -365,15 +363,13 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _favorites = widget.prefs.getStringList('favorites') ?? const [];
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
-    _reload();
-    _refreshBattery();
+    _labelOverrides = _loadLabelOverrides();
+    _reload(force: true);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _ticker?.cancel();
     _pages.dispose();
     super.dispose();
   }
@@ -381,7 +377,11 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _tick();
+      // Some OEM system UI re-shows the status bar after a resume.
+      SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.manual,
+        overlays: [SystemUiOverlay.bottom],
+      );
       _reload();
       if (_page != 0) _pages.jumpToPage(0);
     }
@@ -410,36 +410,18 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
     _launch(rows[index].package);
   }
 
-  int _ticks = 0;
-
-  void _tick() {
-    if (!mounted) return;
-    setState(() => _now = DateTime.now());
-    if (++_ticks % 5 == 0) _refreshBattery();
-  }
-
-  Future<void> _refreshBattery() async {
-    try {
-      final status =
-          await _channel.invokeMethod<Map<Object?, Object?>>('batteryStatus');
-      final level = status?['level'] as int?;
-      final charging = status?['charging'] as bool?;
-      if (!mounted) return;
-      if (level != null && (level != _battery || charging != _charging)) {
-        setState(() {
-          _battery = level;
-          _charging = charging ?? false;
-        });
-      }
-    } on PlatformException {
-      // Battery is cosmetic; leave the last known value.
+  Future<void> _reload({bool force = false}) async {
+    // A package query across ~170 apps is not free; don't redo it every time the
+    // launcher is resumed a few seconds after leaving.
+    final now = DateTime.now();
+    if (!force &&
+        _lastLoad != null &&
+        now.difference(_lastLoad!) < const Duration(seconds: 15)) {
+      return;
     }
-  }
-
-  Future<void> _reload() async {
     try {
       final raw = await _channel.invokeMethod<List<Object?>>('getApps');
-      final overrides = _labelOverrides();
+      final overrides = _labelOverrides;
       final apps = <AppEntry>[];
       for (final item in raw ?? const <Object?>[]) {
         if (item is! Map) continue;
@@ -475,27 +457,52 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
         if (byPackage.containsKey(package)) seeded.add(package);
       }
       final seedVersion = widget.prefs.getInt('favorites_seed') ?? 0;
+      final nextFavorites =
+          (seedVersion < 2 && seeded.isNotEmpty)
+              ? seeded
+              : (cleanedFavorites.isEmpty
+                  ? _defaultFavorites(unique)
+                  : cleanedFavorites);
+      final appsChanged = !_sameApps(unique, _apps);
+      final favoritesChanged = !_sameStrings(nextFavorites, _favorites);
+      _lastLoad = DateTime.now();
       if (!mounted) return;
-      setState(() {
-        _apps = unique;
-        _loaded = true;
-        if (seedVersion < 2 && seeded.isNotEmpty) {
-          _favorites = seeded;
-        } else if (cleanedFavorites.isEmpty) {
-          _favorites = _defaultFavorites(unique);
-        } else {
-          _favorites = cleanedFavorites;
-        }
-        widget.prefs.setStringList('favorites', _favorites);
-        widget.prefs.setInt('favorites_seed', 2);
-      });
+      if (appsChanged || favoritesChanged || !_loaded) {
+        setState(() {
+          _apps = unique;
+          _favorites = nextFavorites;
+          _loaded = true;
+        });
+      }
+      if (favoritesChanged) {
+        widget.prefs.setStringList('favorites', nextFavorites);
+      }
+      if (seedVersion < 2) widget.prefs.setInt('favorites_seed', 2);
     } on PlatformException {
       if (!mounted) return;
       setState(() => _loaded = true);
     }
   }
 
-  Map<String, String> _labelOverrides() {
+  bool _sameApps(List<AppEntry> a, List<AppEntry> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].package != b[i].package || a[i].label != b[i].label) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool _sameStrings(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  Map<String, String> _loadLabelOverrides() {
     final raw = widget.prefs.getString('label_overrides');
     if (raw != null) {
       try {
@@ -560,44 +567,6 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
     } on PlatformException {
       // Nothing useful to show; the launcher stays put.
     }
-  }
-
-  // ---------------------------------------------------------------- clock ---
-
-  String get _timeText {
-    String two(int value) => value.toString().padLeft(2, '0');
-    return '${two(_now.hour)}:${two(_now.minute)}:${two(_now.second)}';
-  }
-
-  String get _dateText {
-    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ];
-    String two(int value) => value.toString().padLeft(2, '0');
-    return '${weekdays[_now.weekday - 1]} ${two(_now.day)} '
-        '${months[_now.month - 1]} ${_now.year}';
-  }
-
-  // -------------------------------------------------------------- overlays ---
-
-  void _openSearch() {
-    showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'search',
-      barrierColor: p.bg,
-      transitionDuration: const Duration(milliseconds: 160),
-      pageBuilder: (context, _, _) => SearchSheet(
-        palette: p,
-        apps: _apps,
-        onLaunch: _launch,
-      ),
-      transitionBuilder: (context, animation, _, child) {
-        return FadeTransition(opacity: animation, child: child);
-      },
-    );
   }
 
   Future<void> _openSettings() async {
@@ -694,10 +663,6 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
               _HomePage(
                 key: _homeKey,
                 palette: p,
-                time: _timeText,
-                date: _dateText,
-                battery: _battery,
-                charging: _charging,
                 favorites: favorites,
                 selectedIndex: selectedIndex,
                 onUp: () => _moveSelection(-1, favorites.length),
@@ -705,8 +670,12 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
                 onEnter: () => _enterSelection(favorites),
                 onRight: () => _goToPage(1),
                 onSettings: _openSettings,
-                onPhone: dialer == null ? _openSearch : () => _launch(dialer.package),
-                onCamera: camera == null ? _openSearch : () => _launch(camera.package),
+                onPhone: dialer == null
+                    ? () => _goToPage(1)
+                    : () => _launch(dialer.package),
+                onCamera: camera == null
+                    ? () => _goToPage(1)
+                    : () => _launch(camera.package),
               ),
               _AppsPage(
                 palette: p,
@@ -749,10 +718,6 @@ class _HomePage extends StatelessWidget {
   const _HomePage({
     super.key,
     required this.palette,
-    required this.time,
-    required this.date,
-    required this.battery,
-    required this.charging,
     required this.favorites,
     required this.selectedIndex,
     required this.onUp,
@@ -765,10 +730,6 @@ class _HomePage extends StatelessWidget {
   });
 
   final Palette palette;
-  final String time;
-  final String date;
-  final int battery;
-  final bool charging;
   final List<_Favorite> favorites;
   final int selectedIndex;
   final VoidCallback onUp;
@@ -792,13 +753,7 @@ class _HomePage extends StatelessWidget {
             children: [
               const SizedBox(height: 78),
               Center(
-                child: _TerminalHeader(
-                  palette: palette,
-                  time: time,
-                  date: date,
-                  battery: battery,
-                  charging: charging,
-                ),
+                child: _TerminalHeader(palette: palette),
               ),
               Expanded(
                 child: Row(
@@ -856,30 +811,110 @@ class _HomePage extends StatelessWidget {
 }
 
 /// Terminal header: 24-hour clock with seconds, date, and a battery meter.
-class _TerminalHeader extends StatelessWidget {
-  const _TerminalHeader({
-    required this.palette,
-    required this.time,
-    required this.date,
-    required this.battery,
-    required this.charging,
-  });
+///
+/// Self-contained: owns its 1 s clock and 5 s battery poll, and stops both when
+/// the app is not resumed, so the rest of the launcher never rebuilds per tick.
+class _TerminalHeader extends StatefulWidget {
+  const _TerminalHeader({required this.palette});
 
   final Palette palette;
-  final String time;
-  final String date;
-  final int battery;
-  final bool charging;
+
+  @override
+  State<_TerminalHeader> createState() => _TerminalHeaderState();
+}
+
+class _TerminalHeaderState extends State<_TerminalHeader>
+    with WidgetsBindingObserver {
+  DateTime _now = DateTime.now();
+  int _battery = 0;
+  bool _charging = false;
+  Timer? _timer;
+  int _ticks = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refreshBattery();
+    _startTimer();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _stopTimer();
+    super.dispose();
+  }
+
+  void _startTimer() {
+    _timer ??= Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
+
+  void _stopTimer() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _startTimer();
+      _tick(forceBattery: true);
+    } else {
+      _stopTimer();
+    }
+  }
+
+  void _tick({bool forceBattery = false}) {
+    if (!mounted) return;
+    setState(() => _now = DateTime.now());
+    if (forceBattery || ++_ticks % 5 == 0) _refreshBattery();
+  }
+
+  Future<void> _refreshBattery() async {
+    try {
+      final status =
+          await _channel.invokeMethod<Map<Object?, Object?>>('batteryStatus');
+      final level = status?['level'] as int?;
+      if (level == null || !mounted) return;
+      final charging = status?['charging'] as bool? ?? _charging;
+      if (level != _battery || charging != _charging) {
+        setState(() {
+          _battery = level;
+          _charging = charging;
+        });
+      }
+    } on PlatformException {
+      // Battery is cosmetic; leave the last known value.
+    }
+  }
+
+  String get _timeText {
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${two(_now.hour)}:${two(_now.minute)}:${two(_now.second)}';
+  }
+
+  String get _dateText {
+    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${weekdays[_now.weekday - 1]} ${two(_now.day)} '
+        '${months[_now.month - 1]} ${_now.year}';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final level = battery.clamp(0, 100);
+    final palette = widget.palette;
+    final level = _battery.clamp(0, 100);
     final filled = (level / 10).round().clamp(0, 10);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Text(
-          time,
+          _timeText,
           style: TextStyle(
             color: palette.fg,
             fontSize: palette.scaled(36),
@@ -890,7 +925,7 @@ class _TerminalHeader extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Text(
-          date,
+          _dateText,
           style: TextStyle(
             color: palette.muted,
             fontSize: palette.scaled(12.5),
@@ -926,7 +961,7 @@ class _TerminalHeader extends StatelessWidget {
                 height: 1.2,
               ),
             ),
-            if (charging)
+            if (_charging)
               Padding(
                 padding: EdgeInsets.only(left: palette.scaled(7)),
                 child: CustomPaint(
@@ -1280,7 +1315,17 @@ class _PadButtonState extends State<_PadButton> {
     // recogniser lose the arena (onTapCancel) and that used to kill the repeat.
     // The outer GestureDetector claims the long press so the page's
     // long-press-to-settings cannot steal it.
-    return GestureDetector(
+    final semanticsLabel = switch (widget.arrow) {
+      1 => 'up',
+      2 => 'right',
+      3 => 'down',
+      4 => 'left',
+      _ => null,
+    };
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      child: GestureDetector(
       onLongPress: () {},
       child: Listener(
         behavior: HitTestBehavior.opaque,
@@ -1309,6 +1354,7 @@ class _PadButtonState extends State<_PadButton> {
                   ),
                 ),
         ),
+      ),
       ),
     );
   }
@@ -1373,8 +1419,11 @@ class _AppsPage extends StatefulWidget {
 class _AppsPageState extends State<_AppsPage>
     with AutomaticKeepAliveClientMixin {
   final TextEditingController _controller = TextEditingController();
+  final ScrollController _scroll = ScrollController();
   final Map<String, GlobalKey> _rowKeys = {};
   final GlobalKey _listKey = GlobalKey();
+  DateTime _lastSync = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _suppressSyncUntil = DateTime.fromMillisecondsSinceEpoch(0);
   bool _focused = false;
   bool _suspendSync = false;
   String _query = '';
@@ -1384,8 +1433,18 @@ class _AppsPageState extends State<_AppsPage>
   bool get wantKeepAlive => true;
 
   @override
+  void didUpdateWidget(covariant _AppsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.apps, widget.apps)) {
+      final packages = widget.apps.map((app) => app.package).toSet();
+      _rowKeys.removeWhere((package, _) => !packages.contains(package));
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -1417,6 +1476,8 @@ class _AppsPageState extends State<_AppsPage>
       final scrollable = Scrollable.maybeOf(context);
       if (renderObject == null || scrollable == null) return;
       _suspendSync = true;
+      _suppressSyncUntil =
+          DateTime.now().add(const Duration(milliseconds: 400));
       scrollable.position
           .ensureVisible(
             renderObject,
@@ -1456,13 +1517,33 @@ class _AppsPageState extends State<_AppsPage>
 
   bool _onScroll(ScrollNotification notification, List<AppEntry> items) {
     if (_suspendSync) return false;
+    final now = DateTime.now();
+    if (now.isBefore(_suppressSyncUntil)) return false;
     if (notification is ScrollUpdateNotification &&
         notification.dragDetails != null) {
+      // ~16 Hz is plenty for a cursor following a drag.
+      if (now.difference(_lastSync) < const Duration(milliseconds: 60)) {
+        return false;
+      }
+      _lastSync = now;
       _syncSelectionToViewport(items);
     } else if (notification is ScrollEndNotification) {
       _syncSelectionToViewport(items);
     }
     return false;
+  }
+
+  /// Filtering resets the list to the top and suppresses the scroll-sync for a
+  /// beat, otherwise the jump would immediately re-select the middle row.
+  void _applyQuery(String value) {
+    setState(() {
+      _query = value;
+      _selected = 0;
+    });
+    _suppressSyncUntil = DateTime.now().add(const Duration(milliseconds: 300));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+    });
   }
 
   void _enter(List<AppEntry> items) {
@@ -1526,20 +1607,14 @@ class _AppsPageState extends State<_AppsPage>
                             height: 1.2,
                           ),
                         ),
-                        onChanged: (value) => setState(() {
-                          _query = value;
-                          _selected = 0;
-                        }),
+                        onChanged: _applyQuery,
                       ),
                     ),
                     if (_query.isNotEmpty)
                       GestureDetector(
                         onTap: () {
                           _controller.clear();
-                          setState(() {
-                            _query = '';
-                            _selected = 0;
-                          });
+                          _applyQuery('');
                         },
                         child: Padding(
                           padding: const EdgeInsets.only(left: 8),
@@ -1584,6 +1659,7 @@ class _AppsPageState extends State<_AppsPage>
                                 onNotification: (n) => _onScroll(n, apps),
                                 child: ListView.builder(
                                 key: _listKey,
+                                controller: _scroll,
                                 padding:
                                     const EdgeInsets.only(top: 4, bottom: 24),
                                 itemCount: apps.length,
@@ -1661,145 +1737,6 @@ class _AppsPageState extends State<_AppsPage>
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-// --------------------------------------------------------------- overlays ---
-
-class SearchSheet extends StatefulWidget {
-  const SearchSheet({
-    super.key,
-    required this.palette,
-    required this.apps,
-    required this.onLaunch,
-  });
-
-  final Palette palette;
-  final List<AppEntry> apps;
-  final ValueChanged<String> onLaunch;
-
-  @override
-  State<SearchSheet> createState() => _SearchSheetState();
-}
-
-class _SearchSheetState extends State<SearchSheet> {
-  final TextEditingController _controller = TextEditingController();
-  String _query = '';
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  List<AppEntry> get _results {
-    final query = _query.trim().toLowerCase();
-    if (query.isEmpty) return widget.apps;
-    return widget.apps
-        .where((app) => app.label.toLowerCase().contains(query))
-        .toList();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = widget.palette;
-    return Scaffold(
-      backgroundColor: p.bg,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 30),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Text(
-                    'grep ',
-                    style: TextStyle(
-                      color: p.muted,
-                      fontSize: p.scaled(20),
-                      height: 1.2,
-                    ),
-                  ),
-                  Expanded(
-                    child: TextField(
-                      controller: _controller,
-                      autofocus: true,
-                      cursorWidth: 1.5,
-                      style: TextStyle(
-                        color: p.fg,
-                        fontSize: p.scaled(20),
-                        height: 1.2,
-                      ),
-                      decoration: InputDecoration(
-                        border: InputBorder.none,
-                        isDense: true,
-                        hintText: 'app',
-                        hintStyle: TextStyle(
-                          color: p.muted,
-                          fontSize: p.scaled(20),
-                          height: 1.2,
-                        ),
-                      ),
-                      onChanged: (value) => setState(() => _query = value),
-                      onSubmitted: (_) {
-                        final results = _results;
-                        if (results.isNotEmpty) {
-                          widget.onLaunch(results.first.package);
-                          Navigator.of(context).maybePop();
-                        }
-                      },
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).maybePop(),
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 16),
-                      child: Text(
-                        'esc',
-                        style: TextStyle(
-                          color: p.muted,
-                          fontSize: p.scaled(13),
-                          height: 1.2,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              Divider(color: p.line, height: 26, thickness: 1),
-              Expanded(
-                child: ListView.builder(
-                  padding: EdgeInsets.zero,
-                  itemCount: _results.length,
-                  itemBuilder: (context, index) {
-                    final app = _results[index];
-                    return _QuietTap(
-                      onTap: () {
-                        widget.onLaunch(app.package);
-                        Navigator.of(context).maybePop();
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: Text(
-                          app.label,
-                          style: TextStyle(
-                            color: p.fg,
-                            fontSize: p.scaled(17),
-                            height: 1.2,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

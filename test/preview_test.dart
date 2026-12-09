@@ -37,8 +37,8 @@ void main() {
             {'package': 'com.android.chrome', 'label': 'Chrome'},
             {'package': 'com.android.settings', 'label': 'Settings'},
           ];
-        case 'batteryLevel':
-          return 72;
+        case 'batteryStatus':
+          return {'level': 72, 'charging': true};
         case 'launch':
           return true;
         case 'openHomeSettings':
