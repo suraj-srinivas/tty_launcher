@@ -24,8 +24,10 @@ bottom corners, and an alphabetical app list one swipe to the left.
   moves an inverse-video selection through the list, and `enter` launches the
   selected app. The pad's up/down controls are drawn triangles (font-independent)
   and the preset prompt glyph (`>`, `$`, `»`, `λ`) is only shown on the selected
-  row, with its space reserved so text does not shift. Everything else (presets,
-  search, apps page) is inherited from `variation-terminal`.
+  row, with its space reserved so text does not shift. The `phone` / `camera` /
+  `cfg` actions are bordered buttons (118×52 dp for phone/camera, 88×52 dp for
+  cfg) that invert while pressed, instead of small text chips. Everything else
+  (presets, search, apps page) is inherited from `variation-terminal`.
 - **variation-terminal** (branch `variation-terminal`) — terminal styling with
   five selectable presets (green, amber, dos, solarized, ubuntu) plus paper.
   Each preset has its own palette, bundled typeface, prompt glyph and accent;

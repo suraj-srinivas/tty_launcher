@@ -823,12 +823,12 @@ class _HomePage extends StatelessWidget {
                 children: [
                   _TerminalAction(
                     palette: palette,
-                    label: '[phone]',
+                    label: 'phone',
                     onTap: onPhone,
                   ),
                   _TerminalAction(
                     palette: palette,
-                    label: '[camera]',
+                    label: 'camera',
                     onTap: onCamera,
                   ),
                 ],
@@ -923,11 +923,13 @@ class _TerminalAction extends StatefulWidget {
     required this.palette,
     required this.label,
     required this.onTap,
+    this.width = 118,
   });
 
   final Palette palette;
   final String label;
   final VoidCallback onTap;
+  final double width;
 
   @override
   State<_TerminalAction> createState() => _TerminalActionState();
@@ -936,20 +938,39 @@ class _TerminalAction extends StatefulWidget {
 class _TerminalActionState extends State<_TerminalAction> {
   bool _pressed = false;
 
+  void _set(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final p = widget.palette;
     return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapCancel: () => setState(() => _pressed = false),
-      onTapUp: (_) => setState(() => _pressed = false),
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _set(true),
+      onTapCancel: () => _set(false),
+      onTapUp: (_) => _set(false),
       onTap: widget.onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(10),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 90),
+        width: widget.width,
+        height: 52,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: _pressed ? p.fg : Colors.transparent,
+          border: Border.all(
+            color: _pressed ? p.fg : p.line,
+            width: 1,
+          ),
+          borderRadius: BorderRadius.circular(2),
+        ),
         child: Text(
           widget.label,
           style: TextStyle(
-            color: _pressed ? widget.palette.fg : widget.palette.muted,
-            fontSize: widget.palette.scaled(13),
+            color: _pressed ? p.bg : p.muted,
+            fontSize: p.scaled(14),
+            letterSpacing: 0.5,
             height: 1.2,
           ),
         ),
@@ -1255,7 +1276,8 @@ class _AppsPage extends StatelessWidget {
                 alignment: Alignment.centerRight,
                 child: _TerminalAction(
                   palette: palette,
-                  label: '[cfg]',
+                  label: 'cfg',
+                  width: 88,
                   onTap: onSettings,
                 ),
               ),
