@@ -118,7 +118,7 @@ the application id casually — it looks like a new app and resets both.
 
 ## 6. Code map
 
-Everything UI is `lib/main.dart` (~1.6k lines, one file):
+Everything UI is `lib/main.dart` (~1.95k lines, one file):
 
 | Symbol | Role |
 |---|---|
