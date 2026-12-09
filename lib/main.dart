@@ -658,6 +658,7 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
         },
         child: Scaffold(
           backgroundColor: p.bg,
+          resizeToAvoidBottomInset: false,
           body: PageView(
             controller: _pages,
             onPageChanged: (index) => setState(() => _page = index),
@@ -683,7 +684,6 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
                 apps: _apps,
                 loaded: _loaded,
                 onLaunch: _launch,
-                onSearch: _openSearch,
                 onSettings: _openSettings,
               ),
             ],
@@ -1170,13 +1170,12 @@ class _QuietTapState extends State<_QuietTap> {
   }
 }
 
-class _AppsPage extends StatelessWidget {
+class _AppsPage extends StatefulWidget {
   const _AppsPage({
     required this.palette,
     required this.apps,
     required this.loaded,
     required this.onLaunch,
-    required this.onSearch,
     required this.onSettings,
   });
 
@@ -1184,105 +1183,186 @@ class _AppsPage extends StatelessWidget {
   final List<AppEntry> apps;
   final bool loaded;
   final ValueChanged<String> onLaunch;
-  final VoidCallback onSearch;
   final VoidCallback onSettings;
 
   @override
+  State<_AppsPage> createState() => _AppsPageState();
+}
+
+class _AppsPageState extends State<_AppsPage> {
+  final TextEditingController _controller = TextEditingController();
+  bool _focused = false;
+  String _query = '';
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  List<AppEntry> get _filtered {
+    final query = _query.trim().toLowerCase();
+    if (query.isEmpty) return widget.apps;
+    return widget.apps
+        .where((app) => app.label.toLowerCase().contains(query))
+        .toList();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final p = widget.palette;
+    final apps = _filtered;
     return SafeArea(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onVerticalDragEnd: (details) {
-          if (details.primaryVelocity != null && details.primaryVelocity! < -220) {
-            onSearch();
-          }
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 30),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 20),
-              _QuietTap(
-                onTap: onSearch,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Row(
-                    children: [
-                      Text(
-                        '${palette.style.prompt} search',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 30),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 20),
+            Focus(
+              onFocusChange: (value) => setState(() => _focused = value),
+              child: Container(
+                height: 52,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: _focused ? p.fg : p.line,
+                    width: 1,
+                  ),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+                child: Row(
+                  children: [
+                    Text(
+                      '${p.style.prompt} ',
+                      style: TextStyle(
+                        color: p.style.accent,
+                        fontSize: p.scaled(15),
+                        height: 1.2,
+                      ),
+                    ),
+                    Expanded(
+                      child: TextField(
+                        controller: _controller,
+                        cursorWidth: 1.2,
+                        cursorColor: p.fg,
                         style: TextStyle(
-                          color: palette.muted,
-                          fontSize: palette.scaled(13),
+                          color: p.fg,
+                          fontSize: p.scaled(15),
                           height: 1.2,
                         ),
+                        decoration: InputDecoration(
+                          border: InputBorder.none,
+                          isDense: true,
+                          hintText: 'search apps',
+                          hintStyle: TextStyle(
+                            color: p.muted,
+                            fontSize: p.scaled(15),
+                            height: 1.2,
+                          ),
+                        ),
+                        onChanged: (value) => setState(() => _query = value),
                       ),
-                    ],
-                  ),
-                ),
-              ),
-              Expanded(
-                child: !loaded
-                    ? const SizedBox.shrink()
-                    : ListView.builder(
-                        padding: const EdgeInsets.only(top: 4, bottom: 24),
-                        itemCount: apps.length,
-                        itemBuilder: (context, index) {
-                          final app = apps[index];
-                          final showHeader = index == 0 ||
-                              app.label[0].toUpperCase() !=
-                                  apps[index - 1].label[0].toUpperCase();
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (showHeader)
-                                Padding(
-                                  padding: EdgeInsets.only(
-                                    top: index == 0 ? 0 : 22,
-                                    bottom: 6,
-                                  ),
-                                  child: Text(
-                                    '[${app.label[0].toUpperCase()}]',
-                                    style: TextStyle(
-                                      color: palette.muted,
-                                      fontSize: palette.scaled(11),
-                                      letterSpacing: 1,
-                                      height: 1.2,
-                                    ),
-                                  ),
-                                ),
-                              _QuietTap(
-                                onTap: () => onLaunch(app.package),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 9,
-                                  ),
-                                  child: Text(
-                                    app.label,
-                                    style: TextStyle(
-                                      color: palette.fg,
-                                      fontSize: palette.scaled(17),
-                                      height: 1.2,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          );
+                    ),
+                    if (_query.isNotEmpty)
+                      GestureDetector(
+                        onTap: () {
+                          _controller.clear();
+                          setState(() => _query = '');
                         },
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: Text(
+                            'x',
+                            style: TextStyle(
+                              color: p.muted,
+                              fontSize: p.scaled(14),
+                              height: 1.2,
+                            ),
+                          ),
+                        ),
                       ),
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: _TerminalAction(
-                  palette: palette,
-                  label: 'cfg',
-                  width: 88,
-                  onTap: onSettings,
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 14),
+            Expanded(
+              child: !widget.loaded
+                  ? const SizedBox.shrink()
+                  : apps.isEmpty
+                      ? Align(
+                          alignment: Alignment.topLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: Text(
+                              'no matches',
+                              style: TextStyle(
+                                color: p.muted,
+                                fontSize: p.scaled(15),
+                                height: 1.2,
+                              ),
+                            ),
+                          ),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.only(top: 4, bottom: 24),
+                          itemCount: apps.length,
+                          itemBuilder: (context, index) {
+                            final app = apps[index];
+                            final showHeader = index == 0 ||
+                                app.label[0].toUpperCase() !=
+                                    apps[index - 1].label[0].toUpperCase();
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (showHeader)
+                                  Padding(
+                                    padding: EdgeInsets.only(
+                                      top: index == 0 ? 0 : 22,
+                                      bottom: 6,
+                                    ),
+                                    child: Text(
+                                      '[${app.label[0].toUpperCase()}]',
+                                      style: TextStyle(
+                                        color: p.muted,
+                                        fontSize: p.scaled(11),
+                                        letterSpacing: 1,
+                                        height: 1.2,
+                                      ),
+                                    ),
+                                  ),
+                                _QuietTap(
+                                  onTap: () => widget.onLaunch(app.package),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 9,
+                                    ),
+                                    child: Text(
+                                      app.label,
+                                      style: TextStyle(
+                                        color: p.fg,
+                                        fontSize: p.scaled(17),
+                                        height: 1.2,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: _TerminalAction(
+                palette: p,
+                label: 'cfg',
+                width: 88,
+                onTap: widget.onSettings,
+              ),
+            ),
+          ],
         ),
       ),
     );
