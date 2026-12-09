@@ -1,5 +1,9 @@
 # srj terminal phone — a terminal home screen for the Galaxy S24
 
+**Docs are kept in sync by the build:** `flutter test` includes
+`test/docs_test.dart`, which fails if presets, channel methods, fonts or icon
+assets drift from these docs. CI runs it on every push.
+
 **Agents / contributors: read [`AGENTS.md`](./AGENTS.md) first.** It has the
 device facts, build/deploy commands, code map, platform channel, resource rules,
 and every trap already hit (PageView disposal, `ensureVisible` twitching the

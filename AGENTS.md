@@ -10,6 +10,24 @@ in §11 are load-bearing for an always-on launcher.
 
 ---
 
+## 0. Docs are part of "done"
+
+`flutter test` runs `test/docs_test.dart`. It fails if a preset id, platform
+channel method, bundled font family or icon asset is missing from this file or
+`README.md`. CI (`.github/workflows/ci.yml`) runs analyze + tests on every push.
+
+When you change something, update docs in the same commit:
+
+| Change | Update |
+|---|---|
+| preset / palette / font / prompt | §8 table + README **Presets** |
+| platform channel method or args | §6 table + README layout note |
+| typography, spacing, keycaps | §8 + README **How it works** |
+| build, device, ADB, install | §3 / §4 |
+| a new trap or bug fix | §9 |
+| timers, polling, reloads | §11 |
+| screens/gestures/behaviour | §5 + README **How it works** |
+
 ## 1. What this is
 
 A custom Android home screen for a Galaxy S24, written in Flutter with a thin
@@ -291,8 +309,8 @@ for y in range(400, 2200):
 
 `flutter test` includes `test/preview_test.dart`, which renders the UI offscreen
 at 360×780 and writes PNGs to `/tmp/opencode/previews/`. It needs `tester.runAsync`
-for font loading and `toImage`, and hardcodes host font paths under
-`/home/ssrinivas/development/flutter/...` — fix if the machine changes.
+for font loading and `toImage`; the SDK font path is resolved from `FLUTTER_ROOT`
+(falling back to the Dart executable), so it is CI-safe.
 
 ## 11. Resource rules (keep it lean)
 

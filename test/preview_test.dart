@@ -13,6 +13,15 @@ import 'package:minimal_home/main.dart';
 /// reviewed without the phone. Writes PNGs to /tmp/opencode/previews/.
 ///
 ///   flutter test test/preview_test.dart
+/// Locate the SDK without baking this machine's home directory into the test.
+String _flutterRoot() {
+  final env = Platform.environment['FLUTTER_ROOT'];
+  if (env != null && env.isNotEmpty) return env;
+  // dart lives at <flutter>/bin/cache/dart-sdk/bin/dart
+  final exe = File(Platform.resolvedExecutable);
+  return exe.parent.parent.parent.parent.parent.path;
+}
+
 void main() {
   final previewKey = GlobalKey();
 
@@ -66,23 +75,26 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final roboto = File(
-        '/home/ssrinivas/development/flutter/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf');
+    final fontDir =
+        Directory('${_flutterRoot()}/bin/cache/artifacts/material_fonts');
+    final roboto = File('${fontDir.path}/Roboto-Regular.ttf');
+    final icons = File('${fontDir.path}/MaterialIcons-Regular.otf');
 
     await tester.runAsync(() async {
-      final loader = FontLoader('Roboto')
-        ..addFont(
-          Future.value(ByteData.sublistView(roboto.readAsBytesSync())),
-        );
-      await loader.load();
-
-      final icons = File(
-          '/home/ssrinivas/development/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
-      final iconLoader = FontLoader('MaterialIcons')
-        ..addFont(
-          Future.value(ByteData.sublistView(icons.readAsBytesSync())),
-        );
-      await iconLoader.load();
+      if (roboto.existsSync()) {
+        final loader = FontLoader('Roboto')
+          ..addFont(
+            Future.value(ByteData.sublistView(roboto.readAsBytesSync())),
+          );
+        await loader.load();
+      }
+      if (icons.existsSync()) {
+        final iconLoader = FontLoader('MaterialIcons')
+          ..addFont(
+            Future.value(ByteData.sublistView(icons.readAsBytesSync())),
+          );
+        await iconLoader.load();
+      }
     });
 
     final prefs = await SharedPreferences.getInstance();
