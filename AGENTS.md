@@ -116,13 +116,13 @@ the application id casually — it looks like a new app and resets both.
   lowercases app labels. The selected row is `> app` in accent bold with a
   blinking block cursor, idle rows have a leading space. Rows are **not
   tappable**.
-- The card and pad sit directly under the header; the pad is **vertically
-  centred against the card**, and the empty space falls above the bottom keys.
-  Home pad: 62×60 keycaps, 12 dp gaps, Lucide 26 px icons; `enter` has an accent
-  border. The page `right` key is boxed and **20 dp below `down`**. `up`/`down`
-  fire on press and auto-repeat (350 ms, then 110 ms); `enter`/page keys fire on
-  release. Haptics: selection click per initial step, light impact for
-  enter/actions.
+- The card + pad group is **vertically centred between the battery header and the
+  phone/camera row**, so the gap above the card equals the gap below it. The pad
+  itself is centred against the card. Home pad: 62×60 keycaps, 12 dp gaps, Lucide
+  26 px icons; `enter` has an accent border. The page `right` key is boxed and
+  **20 dp below `down`**. `up`/`down` fire on press and auto-repeat (350 ms, then
+  110 ms); `enter`/page keys fire on release. Haptics: selection click per
+  initial step, light impact for enter/actions.
 - Bottom: icon keycaps **phone** and **camera** (150×60 dp). Missing
   dialer/camera falls back to opening the apps page.
 - Long-press anywhere opens settings. Swipe gestures do nothing.

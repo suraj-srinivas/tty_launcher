@@ -847,12 +847,13 @@ class _HomePage extends StatelessWidget {
                   child: _TerminalHeader(palette: palette),
                 ),
               ),
-              const SizedBox(height: 20),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
+                    // Centre the card + pad between the battery header and the
+                    // phone/camera row so the top and bottom gaps match.
                     return Align(
-                      alignment: Alignment.topCenter,
+                      alignment: Alignment.center,
                       child: Row(
                         // Centre the pad against the card, not its bottom edge.
                         crossAxisAlignment: CrossAxisAlignment.center,
