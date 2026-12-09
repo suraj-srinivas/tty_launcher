@@ -148,7 +148,7 @@ class TerminalStyle {
     surface: Color(0xFF050505),
     accent: Color(0xFFE8E8E8),
     font: 'VT323',
-    prompt: 'C:\\>',
+    prompt: '>',
     scale: 1.5,
     gap: 13,
   );
