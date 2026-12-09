@@ -909,6 +909,54 @@ class _TerminalHeader extends StatelessWidget {
   }
 }
 
+/// The visual shell shared by the d-pad and action keys: a double-line TUI
+/// frame on a faint foreground wash, inverting to solid on press.
+class _KeySurface extends StatelessWidget {
+  const _KeySurface({
+    required this.palette,
+    required this.pressed,
+    required this.width,
+    required this.height,
+    required this.child,
+  });
+
+  final Palette palette;
+  final bool pressed;
+  final double width;
+  final double height;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 90),
+      width: width,
+      height: height,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: pressed ? p.fg : p.fg.withValues(alpha: 0.06),
+        border: Border.all(
+          color: pressed ? p.fg : p.muted,
+          width: 1,
+        ),
+        borderRadius: BorderRadius.circular(3),
+      ),
+      child: Container(
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: pressed ? p.bg.withValues(alpha: 0.55) : p.line,
+            width: 1,
+          ),
+          borderRadius: BorderRadius.circular(2),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
 class _TerminalAction extends StatefulWidget {
   const _TerminalAction({
     required this.palette,
@@ -938,31 +986,27 @@ class _TerminalActionState extends State<_TerminalAction> {
   Widget build(BuildContext context) {
     final p = widget.palette;
     return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => _set(true),
-      onTapCancel: () => _set(false),
-      onTapUp: (_) => _set(false),
       onTap: widget.onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 90),
-        width: widget.width,
-        height: 52,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: _pressed ? p.fg : Colors.transparent,
-          border: Border.all(
-            color: _pressed ? p.fg : p.line,
-            width: 1,
-          ),
-          borderRadius: BorderRadius.circular(2),
-        ),
-        child: Text(
-          widget.label,
-          style: TextStyle(
-            color: _pressed ? p.bg : p.muted,
-            fontSize: p.scaled(14),
-            letterSpacing: 0.5,
-            height: 1.2,
+      // A held action must not fall through to the page's long-press settings.
+      onLongPress: () {},
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (_) => _set(true),
+        onPointerUp: (_) => _set(false),
+        onPointerCancel: (_) => _set(false),
+        child: _KeySurface(
+          palette: p,
+          pressed: _pressed,
+          width: widget.width,
+          height: 52,
+          child: Text(
+            widget.label,
+            style: TextStyle(
+              color: _pressed ? p.bg : p.fg,
+              fontSize: p.scaled(15),
+              letterSpacing: 0.5,
+              height: 1.2,
+            ),
           ),
         ),
       ),
@@ -1185,35 +1229,27 @@ class _PadButtonState extends State<_PadButton> {
         onPointerDown: (_) => _begin(),
         onPointerUp: (_) => _end(),
         onPointerCancel: (_) => _end(),
-        child: AnimatedContainer(
-        duration: const Duration(milliseconds: 90),
-        width: 74,
-        height: 56,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: _pressed ? p.fg : Colors.transparent,
-          border: Border.all(
-            color: _pressed ? p.fg : p.line,
-            width: 1,
-          ),
-          borderRadius: BorderRadius.circular(2),
-        ),
-        child: widget.arrow == 0
-            ? Text(
-                widget.label,
-                style: TextStyle(
-                  color: _pressed ? p.bg : p.muted,
-                  fontSize: p.scaled(14),
-                  height: 1.2,
+        child: _KeySurface(
+          palette: p,
+          pressed: _pressed,
+          width: 74,
+          height: 56,
+          child: widget.arrow == 0
+              ? Text(
+                  widget.label,
+                  style: TextStyle(
+                    color: _pressed ? p.bg : p.fg,
+                    fontSize: p.scaled(15),
+                    height: 1.2,
+                  ),
+                )
+              : CustomPaint(
+                  size: const Size(20, 15),
+                  painter: _ChevronPainter(
+                    color: _pressed ? p.bg : p.style.accent,
+                    arrow: widget.arrow,
+                  ),
                 ),
-              )
-            : CustomPaint(
-                size: const Size(18, 14),
-                painter: _ChevronPainter(
-                  color: _pressed ? p.bg : p.muted,
-                  arrow: widget.arrow,
-                ),
-              ),
         ),
       ),
     );

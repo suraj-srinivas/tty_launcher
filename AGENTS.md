@@ -135,8 +135,9 @@ Everything UI is `lib/main.dart` (~1.95k lines, one file):
 | `_HomePage` | Header + favourites + pad + phone/camera |
 | `_TerminalHeader` | Clock / date / battery meter (drawn cells, not glyphs) |
 | `_FavoriteRow` | Inverse-video row; prompt only when selected |
-| `_NavPad` / `_PadButton` / `_ChevronPainter` | 74×56 bordered buttons; arrows are painted triangles (fonts lack reliable arrow glyphs) |
-| `_TerminalAction` | Bordered action button (phone/camera/cfg) |
+| `_NavPad` / `_PadButton` / `_ChevronPainter` | 74×56 keycaps; arrows are painted triangles (fonts lack reliable arrow glyphs) |
+| `_KeySurface` | Shared keycap shell: double-line TUI frame on a 6% foreground wash, inverting to solid on press |
+| `_TerminalAction` | Action keycap (phone/camera/cfg) using `_KeySurface` |
 | `_AppsPage` / `_AppsPageState` | Inline search + selectable app list + pad + cfg |
 | `SearchSheet` | **Legacy** grep overlay, no longer reachable by gesture; only used as a fallback if the dialer/camera package is missing |
 | `SettingsSheet`, `_Choice`, `_SheetRow` | Style picker (green/amber/dos/solarized/ubuntu/paper), lock wallpaper, favourites editor, home-app shortcut |
@@ -192,6 +193,13 @@ Presets (each has its own font / prompt / accent):
 Other rules: 20 dp side padding; favourite gap 14 dp (10 for `dos`); selection is
 always inverse video; headers and labels are lowercase mono; the prompt glyph
 belongs to the preset, not the screen.
+
+Buttons (pad and actions) use `_KeySurface`: a 1 dp outer frame in `muted`, a 1 dp
+inner frame in `line`, and a 6% foreground wash (`surface` is too close to the
+background). Arrows are drawn in the preset accent; labels use `fg`. Pressing
+inverts the whole key to solid `fg` with `bg` content. Hold-to-repeat and the
+pressed visual both use raw pointer events, and every key claims `onLongPress`
+so the page's long-press-to-settings cannot fire while pressing a key.
 
 Fonts are bundled under `assets/fonts/` with JetBrains Mono's OFL, VT323's OFL,
 IBM Plex Mono's OFL and Ubuntu Mono's UFL. Do not add a preset without its
