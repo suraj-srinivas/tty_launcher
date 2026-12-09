@@ -43,11 +43,11 @@ The picker lives in long-press → **style**. Fonts are bundled under
 ### Lock screen
 
 A third-party launcher cannot replace One UI's keyguard clock or notifications.
-Long-press → **lock screen wallpaper** renders a matching static wallpaper
-(style background, CRT scanlines, `srj@s24:~$` prompt and cursor bar) and applies
-it to both home and lock via `WallpaperManager` (`SET_WALLPAPER`). That is as far
-as Android/Samsung lets an app go — for the clock itself you'd need Samsung
-Good Lock / LockStar.
+Long-press → **lock screen wallpaper** renders a matching static wallpaper —
+the preset background plus CRT scanlines on the phosphor presets, and no text at
+all — then applies it to home and lock via `WallpaperManager` (`SET_WALLPAPER`).
+That is as far as Android/Samsung lets an app go; for the clock itself you'd need
+Samsung Good Lock / LockStar.
 
 ## Device facts (these drive the layout)
 

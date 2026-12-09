@@ -7,7 +7,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.os.BatteryManager
 import android.os.Build
 import android.provider.Settings
@@ -39,10 +38,8 @@ class MainActivity : FlutterActivity() {
                     "setTerminalWallpaper" -> {
                                                 // Flutter decodes Dart ints as Long, so read Number.
                         val bg = (call.argument<Any>("bg") as? Number)?.toInt() ?: Color.BLACK
-                        val fg = (call.argument<Any>("fg") as? Number)?.toInt() ?: Color.GREEN
-                        val muted = (call.argument<Any>("muted") as? Number)?.toInt() ?: Color.GRAY
-                        val accent = (call.argument<Any>("accent") as? Number)?.toInt() ?: fg
-                        result.success(setTerminalWallpaper(bg, fg, muted, accent))
+                        val scanlines = call.argument<Boolean>("scanlines") ?: true
+                        result.success(setTerminalWallpaper(bg, scanlines))
                     }
                     else -> result.notImplemented()
                 }
@@ -95,11 +92,11 @@ class MainActivity : FlutterActivity() {
     }
 
     /**
-     * Draws a terminal-styled wallpaper and applies it to the lock screen (and
-     * home, which this launcher paints over anyway). One UI owns the keyguard's
-     * clock and notifications, so a launcher can only reach the background.
+     * Fills the lock screen with the preset background (plus CRT scanlines for
+     * the phosphor styles). No text: One UI draws the clock and notifications,
+     * and anything else just competes with them.
      */
-    private fun setTerminalWallpaper(bg: Int, fg: Int, muted: Int, accent: Int): Boolean {
+    private fun setTerminalWallpaper(bg: Int, scanlines: Boolean): Boolean {
         return try {
             val metrics = resources.displayMetrics
             val width = metrics.widthPixels
@@ -108,42 +105,17 @@ class MainActivity : FlutterActivity() {
             val canvas = Canvas(bitmap)
             canvas.drawColor(bg)
 
-            // Faint CRT scanlines.
-            val scan = Paint().apply {
-                color = Color.argb(20, 0, 0, 0)
-                strokeWidth = 1f
+            if (scanlines) {
+                val scan = Paint().apply {
+                    color = Color.argb(20, 0, 0, 0)
+                    strokeWidth = 1f
+                }
+                var y = 0f
+                while (y < height) {
+                    canvas.drawLine(0f, y, width.toFloat(), y, scan)
+                    y += 3f
+                }
             }
-            var y = 0f
-            while (y < height) {
-                canvas.drawLine(0f, y, width.toFloat(), y, scan)
-                y += 3f
-            }
-
-            val prompt = Paint().apply {
-                isAntiAlias = true
-                color = accent
-                typeface = Typeface.MONOSPACE
-                textSize = height * 0.020f
-            }
-            val caption = Paint().apply {
-                isAntiAlias = true
-                color = muted
-                typeface = Typeface.MONOSPACE
-                textSize = height * 0.014f
-            }
-            val text = "srj@s24:~\$"
-            val x = width * 0.08f
-            val baseline = height * 0.80f
-            canvas.drawText(text, x, baseline, prompt)
-            val cursorLeft = x + prompt.measureText(text) + width * 0.012f
-            canvas.drawRect(
-                cursorLeft,
-                baseline - height * 0.017f,
-                cursorLeft + width * 0.012f,
-                baseline,
-                Paint().apply { color = accent },
-            )
-            canvas.drawText("TTY1  ·  srj terminal phone", x, height * 0.835f, caption)
 
             val wm = WallpaperManager.getInstance(this)
             wm.setBitmap(bitmap, null, false, WallpaperManager.FLAG_SYSTEM)

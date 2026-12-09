@@ -583,9 +583,7 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
     try {
       await _channel.invokeMethod<bool>('setTerminalWallpaper', {
         'bg': p.bg.toARGB32(),
-        'fg': p.fg.toARGB32(),
-        'muted': p.muted.toARGB32(),
-        'accent': p.style.accent.toARGB32(),
+        'scanlines': p.style.crt,
       });
     } on PlatformException {
       // Nothing sensible to show; the system wallpaper simply stays as it was.
