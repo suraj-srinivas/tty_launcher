@@ -133,9 +133,9 @@ Everything UI is `lib/main.dart` (~1.95k lines, one file):
 | `_HomePage` | Header + favourites + pad + phone/camera |
 | `_TerminalHeader` | Clock / date / battery meter (drawn cells, not glyphs) |
 | `_FavoriteRow` | Inverse-video row; prompt only when selected |
-| `_NavPad` / `_PadButton` / `_ChevronPainter` | 74×56 keycaps; arrows are painted triangles (fonts lack reliable arrow glyphs) |
+| `_NavPad` / `_PadButton` | 74×56 keycaps; Lucide line icons (assets/icons) tinted per preset |
 | `_KeySurface` | Shared keycap shell: double-line TUI frame on a 6% foreground wash, inverting to solid on press |
-| `_TerminalAction` | Action keycap (phone/camera/cfg) using `_KeySurface` |
+| `_TerminalAction` | Icon keycap (phone/camera/settings) using `_KeySurface` and Lucide assets |
 | `_AppsPage` / `_AppsPageState` | Inline search + selectable app list + pad + cfg |
 | ~~`SearchSheet`~~ | Removed. If the dialer/camera package is missing the phone/camera keys now open the apps page |
 | `SettingsSheet`, `_Choice`, `_SheetRow` | Style picker (green/amber/dos/solarized/ubuntu/paper), lock wallpaper, favourites editor, home-app shortcut |
@@ -191,6 +191,11 @@ Presets (each has its own font / prompt / accent):
 Other rules: 20 dp side padding; favourite gap 14 dp (10 for `dos`); selection is
 always inverse video; headers and labels are lowercase mono; the prompt glyph
 belongs to the preset, not the screen.
+
+Icons are from **Lucide** (ISC, see `assets/icons/NOTICE.md`), rasterised at 96 px
+and tinted with `BlendMode.srcIn`. They replace hand-drawn glyphs and all use the
+same 2 px line weight. Arrow keys drive selection, so list rows can stay dense:
+apps rows are 15 sp with 1 dp vertical padding.
 
 Buttons (pad and actions) use `_KeySurface`: a 1 dp outer frame in `muted`, a 1 dp
 inner frame in `line`, and a 6% foreground wash (`surface` is too close to the
@@ -302,6 +307,8 @@ The launcher is always-on home; these rules exist to keep it cheap:
 - `getApps` is throttled: `_reload()` skips if the last successful load was under
   15 s ago. Startup and a long-background resume still refresh. The list is only
   `setState`-ed if packages/labels actually changed.
+- The style picker is a fixed 3×2 grid (not a `Wrap`), so chips do not reflow in
+  different preset fonts.
 - `SharedPreferences` writes happen only when favourites/seed/label overrides
   actually changed (`_sameStrings`/`_sameApps`); label overrides are parsed once
   into `_labelOverrides`.

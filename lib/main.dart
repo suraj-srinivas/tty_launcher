@@ -80,9 +80,11 @@ class TerminalStyle {
     required this.font,
     required this.prompt,
     this.scale = 1.0,
-    this.gap = 14.0,
+    this.gap = 9.0,
     this.crt = false,
     this.uppercase = false,
+    this.selectionBg,
+    this.selectionFg,
   });
 
   final String id;
@@ -113,6 +115,10 @@ class TerminalStyle {
 
   /// Render app labels in caps, like a DOS directory listing.
   final bool uppercase;
+
+  /// Optional inverse-video replacement (Solarized blue, Ubuntu orange).
+  final Color? selectionBg;
+  final Color? selectionFg;
 
   static const green = TerminalStyle(
     id: 'green',
@@ -153,8 +159,8 @@ class TerminalStyle {
     accent: Color(0xFFE8E8E8),
     font: 'VT323',
     prompt: '>',
-    scale: 1.15,
-    gap: 9,
+    scale: 1.05,
+    gap: 7,
     crt: true,
     uppercase: true,
   );
@@ -170,6 +176,8 @@ class TerminalStyle {
     accent: Color(0xFF268BD2),
     font: 'JetBrainsMono',
     prompt: 'λ',
+    selectionBg: Color(0xFF268BD2),
+    selectionFg: Color(0xFF002B36),
   );
 
   static const ubuntu = TerminalStyle(
@@ -183,6 +191,8 @@ class TerminalStyle {
     accent: Color(0xFFE95420),
     font: 'UbuntuMono',
     prompt: '\$',
+    selectionBg: Color(0xFFE95420),
+    selectionFg: Color(0xFF300A24),
   );
 
   static const all = [green, amber, dos, solarized, ubuntu];
@@ -208,6 +218,14 @@ class Palette {
   Color get muted => light ? const Color(0xFF8C877D) : style.muted;
   Color get line => light ? const Color(0xFFDCD7CD) : style.line;
   Color get surface => light ? const Color(0xFFFBFAF7) : style.surface;
+
+  /// Accent for prompts, arrows and the charging bolt. Falls back to the palette
+  /// foreground in light mode (otherwise a white DOS accent vanishes on cream).
+  Color get accent => light ? const Color(0xFF121211) : style.accent;
+
+  /// Cursor colours; preset-specific where inverse video would be too harsh.
+  Color get selectionBg => light ? fg : (style.selectionBg ?? style.fg);
+  Color get selectionFg => light ? bg : (style.selectionFg ?? style.bg);
 
   /// Type size for the active style's font metrics.
   double scaled(double size) => light ? size : size * style.scale;
@@ -792,11 +810,13 @@ class _HomePage extends StatelessWidget {
                   _TerminalAction(
                     palette: palette,
                     label: 'phone',
+                    glyph: _ActionGlyph.phone,
                     onTap: onPhone,
                   ),
                   _TerminalAction(
                     palette: palette,
                     label: 'camera',
+                    glyph: _ActionGlyph.camera,
                     onTap: onCamera,
                   ),
                 ],
@@ -917,18 +937,18 @@ class _TerminalHeaderState extends State<_TerminalHeader>
           _timeText,
           style: TextStyle(
             color: palette.fg,
-            fontSize: palette.scaled(36),
+            fontSize: palette.scaled(34),
             fontWeight: FontWeight.w400,
             letterSpacing: 0,
             height: 1.0,
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Text(
           _dateText,
           style: TextStyle(
             color: palette.muted,
-            fontSize: palette.scaled(12.5),
+            fontSize: palette.scaled(11.5),
             height: 1.2,
           ),
         ),
@@ -940,7 +960,7 @@ class _TerminalHeaderState extends State<_TerminalHeader>
               '[',
               style: TextStyle(
                 color: palette.muted,
-                fontSize: palette.scaled(12.5),
+                fontSize: palette.scaled(11.5),
                 height: 1.2,
               ),
             ),
@@ -957,7 +977,7 @@ class _TerminalHeaderState extends State<_TerminalHeader>
               ']',
               style: TextStyle(
                 color: palette.muted,
-                fontSize: palette.scaled(12.5),
+                fontSize: palette.scaled(11.5),
                 height: 1.2,
               ),
             ),
@@ -966,7 +986,7 @@ class _TerminalHeaderState extends State<_TerminalHeader>
                 padding: EdgeInsets.only(left: palette.scaled(7)),
                 child: CustomPaint(
                   size: const Size(10, 16),
-                  painter: _BoltPainter(color: palette.style.accent),
+                  painter: _BoltPainter(color: palette.accent),
                 ),
               ),
           ],
@@ -975,6 +995,22 @@ class _TerminalHeaderState extends State<_TerminalHeader>
     );
   }
 }
+
+enum _ActionGlyph { phone, camera, settings }
+
+const Map<int, String> _padAssets = {
+  1: 'assets/icons/arrow_up.png',
+  2: 'assets/icons/arrow_right.png',
+  3: 'assets/icons/arrow_down.png',
+  4: 'assets/icons/arrow_left.png',
+  5: 'assets/icons/enter.png',
+};
+
+const Map<_ActionGlyph, String> _glyphAssets = {
+  _ActionGlyph.phone: 'assets/icons/phone.png',
+  _ActionGlyph.camera: 'assets/icons/camera.png',
+  _ActionGlyph.settings: 'assets/icons/settings.png',
+};
 
 /// The visual shell shared by the d-pad and action keys: a double-line TUI
 /// frame on a faint foreground wash, inverting to solid on press.
@@ -1029,12 +1065,14 @@ class _TerminalAction extends StatefulWidget {
     required this.palette,
     required this.label,
     required this.onTap,
+    this.glyph,
     this.width = 118,
   });
 
   final Palette palette;
   final String label;
   final VoidCallback onTap;
+  final _ActionGlyph? glyph;
   final double width;
 
   @override
@@ -1052,8 +1090,33 @@ class _TerminalActionState extends State<_TerminalAction> {
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
-    return GestureDetector(
-      onTap: widget.onTap,
+    final content = widget.glyph == null
+        ? Text(
+            p.label(widget.label),
+            style: TextStyle(
+              color: _pressed ? p.bg : p.fg,
+              fontSize: p.scaled(15),
+              letterSpacing: 0.5,
+              height: 1.2,
+            ),
+          )
+        : ColorFiltered(
+            colorFilter: ColorFilter.mode(
+              _pressed ? p.bg : p.accent,
+              BlendMode.srcIn,
+            ),
+            child: Image.asset(
+              _glyphAssets[widget.glyph]!,
+              width: 24,
+              height: 24,
+              filterQuality: FilterQuality.high,
+            ),
+          );
+    final button = GestureDetector(
+      onTap: () {
+        HapticFeedback.lightImpact();
+        widget.onTap();
+      },
       // A held action must not fall through to the page's long-press settings.
       onLongPress: () {},
       child: Listener(
@@ -1066,18 +1129,12 @@ class _TerminalActionState extends State<_TerminalAction> {
           pressed: _pressed,
           width: widget.width,
           height: 52,
-          child: Text(
-            widget.label,
-            style: TextStyle(
-              color: _pressed ? p.bg : p.fg,
-              fontSize: p.scaled(15),
-              letterSpacing: 0.5,
-              height: 1.2,
-            ),
-          ),
+          child: content,
         ),
       ),
     );
+    if (widget.glyph == null) return button;
+    return Semantics(button: true, label: widget.label, child: button);
   }
 }
 
@@ -1102,7 +1159,7 @@ class _FavoriteRow extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(bottom: last ? 0 : p.style.gap),
       child: Container(
-        color: selected ? p.fg : Colors.transparent,
+        color: selected ? p.selectionBg : Colors.transparent,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1122,7 +1179,7 @@ class _FavoriteRow extends StatelessWidget {
               child: Text(
                 p.label(label),
                 style: TextStyle(
-                  color: selected ? p.bg : p.fg,
+                  color: selected ? p.selectionFg : p.fg,
                   fontSize: p.scaled(19),
                   height: 1.2,
                 ),
@@ -1161,52 +1218,7 @@ class _BoltPainter extends CustomPainter {
   bool shouldRepaint(_BoltPainter old) => old.color != color;
 }
 
-/// A filled triangular arrow, drawn rather than typed so every preset font
-/// shows the same shape.
-class _ChevronPainter extends CustomPainter {
-  const _ChevronPainter({required this.color, required this.arrow});
-
-  final Color color;
-
-  /// 1 up, 2 right, 3 down, 4 left.
-  final int arrow;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final path = Path();
-    switch (arrow) {
-      case 1:
-        path
-          ..moveTo(w / 2, 1)
-          ..lineTo(w - 1, h - 1)
-          ..lineTo(1, h - 1);
-      case 2:
-        path
-          ..moveTo(1, 1)
-          ..lineTo(w - 1, h / 2)
-          ..lineTo(1, h - 1);
-      case 3:
-        path
-          ..moveTo(1, 1)
-          ..lineTo(w - 1, 1)
-          ..lineTo(w / 2, h - 1);
-      case 4:
-        path
-          ..moveTo(w - 1, 1)
-          ..lineTo(1, h / 2)
-          ..lineTo(w - 1, h - 1);
-    }
-    path.close();
-    canvas.drawPath(path, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_ChevronPainter old) =>
-      old.color != color || old.arrow != arrow;
-}
-
+/// A touch target for the up / enter / down pad.
 /// The five-button control column: up, enter, down, then left/right.
 class _NavPad extends StatelessWidget {
   const _NavPad({
@@ -1233,40 +1245,66 @@ class _NavPad extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _PadButton(palette: palette, arrow: 1, onTap: onUp, repeat: true),
+        _PadButton(
+          palette: palette,
+          arrow: 1,
+          onTap: onUp,
+          repeat: true,
+        ),
         const SizedBox(height: 8),
-        _PadButton(palette: palette, label: 'enter', onTap: onEnter),
+        _PadButton(
+          palette: palette,
+          arrow: 5,
+          onTap: onEnter,
+          actOnRelease: true,
+        ),
         const SizedBox(height: 8),
-        _PadButton(palette: palette, arrow: 3, onTap: onDown, repeat: true),
+        _PadButton(
+          palette: palette,
+          arrow: 3,
+          onTap: onDown,
+          repeat: true,
+        ),
         const SizedBox(height: 8),
         if (onLeft != null)
-          _PadButton(palette: palette, arrow: 4, onTap: onLeft!),
+          _PadButton(
+            palette: palette,
+            arrow: 4,
+            onTap: onLeft!,
+            actOnRelease: true,
+          ),
         if (onLeft != null && onRight != null) const SizedBox(height: 8),
         if (onRight != null)
-          _PadButton(palette: palette, arrow: 2, onTap: onRight!),
+          _PadButton(
+            palette: palette,
+            arrow: 2,
+            onTap: onRight!,
+            actOnRelease: true,
+          ),
       ],
     );
   }
 }
 
-/// A touch target for the up / enter / down pad.
 class _PadButton extends StatefulWidget {
   const _PadButton({
     required this.palette,
     required this.onTap,
-    this.label = '',
     this.arrow = 0,
     this.repeat = false,
+    this.actOnRelease = false,
   });
 
   final Palette palette;
-  final String label;
 
-  /// 1 up, 2 right, 3 down, 4 left; 0 to use [label].
+  /// 1 up, 2 right, 3 down, 4 left, 5 enter.
   final int arrow;
 
   /// Hold to keep firing [onTap] (after a short delay, then steadily).
   final bool repeat;
+
+  /// Fire [onTap] on release instead of press (safer for enter/back/forward).
+  final bool actOnRelease;
   final VoidCallback onTap;
 
   @override
@@ -1284,7 +1322,10 @@ class _PadButtonState extends State<_PadButton> {
 
   void _begin() {
     _set(true);
-    widget.onTap();
+    if (!widget.actOnRelease) {
+      if (widget.repeat) HapticFeedback.selectionClick();
+      widget.onTap();
+    }
     if (!widget.repeat) return;
     _hold?.cancel();
     // First repeat after a deliberate hold, then a steady cadence.
@@ -1296,10 +1337,14 @@ class _PadButtonState extends State<_PadButton> {
     });
   }
 
-  void _end() {
+  void _end({bool cancelled = false}) {
     _set(false);
     _hold?.cancel();
     _hold = null;
+    if (!cancelled && widget.actOnRelease) {
+      HapticFeedback.lightImpact();
+      widget.onTap();
+    }
   }
 
   @override
@@ -1320,6 +1365,7 @@ class _PadButtonState extends State<_PadButton> {
       2 => 'right',
       3 => 'down',
       4 => 'left',
+      5 => 'enter',
       _ => null,
     };
     return Semantics(
@@ -1331,28 +1377,24 @@ class _PadButtonState extends State<_PadButton> {
         behavior: HitTestBehavior.opaque,
         onPointerDown: (_) => _begin(),
         onPointerUp: (_) => _end(),
-        onPointerCancel: (_) => _end(),
+        onPointerCancel: (_) => _end(cancelled: true),
         child: _KeySurface(
           palette: p,
           pressed: _pressed,
           width: 74,
           height: 56,
-          child: widget.arrow == 0
-              ? Text(
-                  p.label(widget.label),
-                  style: TextStyle(
-                    color: _pressed ? p.bg : p.fg,
-                    fontSize: p.scaled(15),
-                    height: 1.2,
-                  ),
-                )
-              : CustomPaint(
-                  size: const Size(20, 15),
-                  painter: _ChevronPainter(
-                    color: _pressed ? p.bg : p.style.accent,
-                    arrow: widget.arrow,
-                  ),
-                ),
+          child: ColorFiltered(
+            colorFilter: ColorFilter.mode(
+              _pressed ? p.bg : p.accent,
+              BlendMode.srcIn,
+            ),
+            child: Image.asset(
+              _padAssets[widget.arrow]!,
+              width: 24,
+              height: 24,
+              filterQuality: FilterQuality.high,
+            ),
+          ),
         ),
       ),
       ),
@@ -1582,7 +1624,7 @@ class _AppsPageState extends State<_AppsPage>
                     Text(
                       '${p.style.prompt} ',
                       style: TextStyle(
-                        color: p.style.accent,
+                        color: p.accent,
                         fontSize: p.scaled(15),
                         height: 1.2,
                       ),
@@ -1678,8 +1720,8 @@ class _AppsPageState extends State<_AppsPage>
                                       if (showHeader)
                                         Padding(
                                           padding: EdgeInsets.only(
-                                            top: index == 0 ? 0 : 22,
-                                            bottom: 6,
+                                            top: index == 0 ? 0 : 16,
+                                            bottom: 4,
                                           ),
                                           child: Text(
                                             '[${app.label[0].toUpperCase()}]',
@@ -1694,18 +1736,19 @@ class _AppsPageState extends State<_AppsPage>
                                       Container(
                                         key: _rowKey(app.package),
                                         color: isSelected
-                                            ? p.fg
+                                            ? p.selectionBg
                                             : Colors.transparent,
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 6,
-                                          vertical: 2,
+                                          vertical: 1,
                                         ),
                                         child: Text(
                                           p.label(app.label),
                                           style: TextStyle(
-                                            color:
-                                                isSelected ? p.bg : p.fg,
-                                            fontSize: p.scaled(17),
+                                            color: isSelected
+                                                ? p.selectionFg
+                                                : p.fg,
+                                            fontSize: p.scaled(15),
                                             height: 1.2,
                                           ),
                                         ),
@@ -1731,7 +1774,8 @@ class _AppsPageState extends State<_AppsPage>
               alignment: Alignment.centerRight,
               child: _TerminalAction(
                 palette: p,
-                label: 'cfg',
+                label: 'settings',
+                glyph: _ActionGlyph.settings,
                 width: 88,
                 onTap: widget.onSettings,
               ),
@@ -1799,28 +1843,86 @@ class _SettingsSheetState extends State<SettingsSheet> {
               ),
             ),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            Column(
               children: [
-                for (final style in TerminalStyle.all)
-                  _Choice(
-                    label: style.label,
-                    selected: widget.styleId == style.id,
-                    palette: p,
-                    onTap: () {
-                      widget.onStyleSelected(style.id);
-                      Navigator.of(context).pop();
-                    },
-                  ),
-                _Choice(
-                  label: 'paper',
-                  selected: widget.styleId == 'paper',
-                  palette: p,
-                  onTap: () {
-                    widget.onStyleSelected('paper');
-                    Navigator.of(context).pop();
-                  },
+                Row(
+                  children: [
+                    Expanded(
+                      child: _Choice(
+                        label: 'green',
+                        selected: widget.styleId == 'green',
+                        palette: p,
+                        onTap: () {
+                          widget.onStyleSelected('green');
+                          Navigator.of(context).pop();
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _Choice(
+                        label: 'amber',
+                        selected: widget.styleId == 'amber',
+                        palette: p,
+                        onTap: () {
+                          widget.onStyleSelected('amber');
+                          Navigator.of(context).pop();
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _Choice(
+                        label: 'dos',
+                        selected: widget.styleId == 'dos',
+                        palette: p,
+                        onTap: () {
+                          widget.onStyleSelected('dos');
+                          Navigator.of(context).pop();
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _Choice(
+                        label: 'solarized',
+                        selected: widget.styleId == 'solarized',
+                        palette: p,
+                        onTap: () {
+                          widget.onStyleSelected('solarized');
+                          Navigator.of(context).pop();
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _Choice(
+                        label: 'ubuntu',
+                        selected: widget.styleId == 'ubuntu',
+                        palette: p,
+                        onTap: () {
+                          widget.onStyleSelected('ubuntu');
+                          Navigator.of(context).pop();
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _Choice(
+                        label: 'paper',
+                        selected: widget.styleId == 'paper',
+                        palette: p,
+                        onTap: () {
+                          widget.onStyleSelected('paper');
+                          Navigator.of(context).pop();
+                        },
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -1887,7 +1989,8 @@ class _Choice extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
         decoration: BoxDecoration(
           border: Border.all(
             color: selected ? p.fg : p.line,

@@ -9,7 +9,7 @@ A Flutter launcher rebuilt from the look of the "minimalist phone" home screen o
 this S24: no icons, no wallpaper, no widgets.
 
 This is the shipping build (`main`): a terminal UI driven by a right-hand pad
-instead of touch. The first screen shows the clock, date, label-free battery bar
+instead of touch, with minimal Lucide line icons. The first screen shows the clock, date, label-free battery bar
 (with a drawn lightning bolt while charging) and the favourite apps; the second
 is a searchable app list. `up` / `enter` / `down` move an inverse-video cursor and
 launch (hold up/down to keep scrolling), and a single arrow per screen moves
