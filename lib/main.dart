@@ -398,6 +398,7 @@ class Launcher extends StatefulWidget {
 
 class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
   final PageController _pages = PageController();
+  final GlobalKey<_AppsPageState> _appsKey = GlobalKey();
   final ValueNotifier<int> _selected = ValueNotifier<int>(0);
 
   List<AppEntry> _apps = const [];
@@ -446,12 +447,20 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(_reload());
       });
-      if (_page != 0) _pages.jumpToPage(0);
+      if (_page != 0) {
+        _resetAppsSearch();
+        _pages.jumpToPage(0);
+      }
     }
   }
 
+  /// Leaving screen 2 drops the filter and the keyboard, so coming back always
+  /// starts from the full list instead of a stale search.
+  void _resetAppsSearch() => _appsKey.currentState?.resetSearch();
+
   void _goToPage(int index) {
     if (_page == index) return;
+    if (index == 0) _resetAppsSearch();
     _pages.animateToPage(
       index,
       duration: const Duration(milliseconds: 220),
@@ -731,7 +740,10 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
-          if (_page != 0) _pages.jumpToPage(0);
+          if (_page != 0) {
+            _resetAppsSearch();
+            _pages.jumpToPage(0);
+          }
         },
         child: Scaffold(
           backgroundColor: p.bg,
@@ -758,6 +770,7 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
                     : () => _launch(camera.package),
               ),
               _AppsPage(
+                key: _appsKey,
                 palette: p,
                 apps: _apps,
                 loaded: _loaded,
@@ -1563,6 +1576,7 @@ class _QuietTapState extends State<_QuietTap> {
 
 class _AppsPage extends StatefulWidget {
   const _AppsPage({
+    super.key,
     required this.palette,
     required this.apps,
     required this.loaded,
@@ -1585,6 +1599,7 @@ class _AppsPage extends StatefulWidget {
 class _AppsPageState extends State<_AppsPage>
     with AutomaticKeepAliveClientMixin {
   final TextEditingController _controller = TextEditingController();
+  final FocusNode _searchFocus = FocusNode(debugLabel: 'app search');
   final ScrollController _scroll = ScrollController();
   final ValueNotifier<int> _selected = ValueNotifier<int>(0);
   final Map<String, GlobalKey> _rowKeys = {};
@@ -1618,8 +1633,18 @@ class _AppsPageState extends State<_AppsPage>
   void dispose() {
     _selected.dispose();
     _controller.dispose();
+    _searchFocus.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// Clear an active search and drop the keyboard. Called by the launcher when
+  /// this page is left, so a stale filter is not waiting on return.
+  void resetSearch() {
+    _searchFocus.unfocus();
+    if (_query.isEmpty) return;
+    _controller.clear();
+    _applyQuery('');
   }
 
   /// Filtered app list, cached until the query or the installed apps change.
@@ -1740,65 +1765,83 @@ class _AppsPageState extends State<_AppsPage>
             const SizedBox(height: 20),
             Focus(
               onFocusChange: (value) => setState(() => _focused = value),
-              child: Container(
-                height: 52,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  border: Border.all(color: _focused ? p.fg : p.line, width: 1),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-                child: Row(
-                  children: [
-                    Text(
-                      '${p.style.prompt} ',
-                      style: TextStyle(
-                        color: p.accent,
-                        fontSize: p.scaled(15),
-                        height: 1.2,
-                      ),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                // The whole box is a target, including the prompt and the
+                // padding around the narrow editable area.
+                onTap: _searchFocus.requestFocus,
+                child: Container(
+                  height: 52,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: _focused ? p.fg : p.line,
+                      width: 1,
                     ),
-                    Expanded(
-                      child: TextField(
-                        controller: _controller,
-                        cursorWidth: 1.2,
-                        cursorColor: p.fg,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                  child: Row(
+                    children: [
+                      Text(
+                        '${p.style.prompt} ',
                         style: TextStyle(
-                          color: p.fg,
+                          color: p.accent,
                           fontSize: p.scaled(15),
                           height: 1.2,
                         ),
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          isDense: true,
-                          hintText: 'search apps',
-                          hintStyle: TextStyle(
-                            color: p.muted,
+                      ),
+                      Expanded(
+                        child: TextField(
+                          controller: _controller,
+                          focusNode: _searchFocus,
+                          cursorWidth: 1.2,
+                          cursorColor: p.fg,
+                          style: TextStyle(
+                            color: p.fg,
                             fontSize: p.scaled(15),
                             height: 1.2,
                           ),
-                        ),
-                        onChanged: _applyQuery,
-                      ),
-                    ),
-                    if (_query.isNotEmpty)
-                      GestureDetector(
-                        onTap: () {
-                          _controller.clear();
-                          _applyQuery('');
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 8),
-                          child: Text(
-                            'x',
-                            style: TextStyle(
+                          decoration: InputDecoration(
+                            border: InputBorder.none,
+                            isDense: true,
+                            hintText: 'search apps',
+                            hintStyle: TextStyle(
                               color: p.muted,
-                              fontSize: p.scaled(14),
+                              fontSize: p.scaled(15),
                               height: 1.2,
                             ),
                           ),
+                          onChanged: _applyQuery,
                         ),
                       ),
-                  ],
+                      if (_query.isNotEmpty)
+                        Semantics(
+                          button: true,
+                          label: 'clear search',
+                          child: _QuietTap(
+                            onTap: () {
+                              _controller.clear();
+                              _applyQuery('');
+                            },
+                            child: SizedBox(
+                              width: 44,
+                              height: 44,
+                              child: Align(
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  'x',
+                                  style: TextStyle(
+                                    color: p.muted,
+                                    fontSize: p.scaled(16),
+                                    height: 1.2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),

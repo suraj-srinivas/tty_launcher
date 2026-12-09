@@ -111,6 +111,11 @@ void main() {
     await tester.pumpAndSettle();
     await capture(tester, 'apps');
 
+    await tester.enterText(find.byType(TextField), 'c');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await capture(tester, 'search');
+
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

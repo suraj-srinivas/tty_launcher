@@ -1,0 +1,133 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:minimal_home/main.dart';
+
+/// Search ergonomics: the whole box focuses, the clear target is thumb-sized,
+/// and leaving the page drops the filter.
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.ssrinivas/minimal'),
+          (call) async {
+            switch (call.method) {
+              case 'getApps':
+                return const [
+                  {
+                    'package': 'com.google.android.calendar',
+                    'label': 'Calendar',
+                  },
+                  {'package': 'com.whatsapp', 'label': 'WhatsApp'},
+                  {'package': 'com.google.android.apps.maps', 'label': 'Maps'},
+                  {'package': 'com.google.android.gm', 'label': 'Gmail'},
+                  {'package': 'com.spotify.music', 'label': 'Spotify'},
+                  {
+                    'package': 'com.google.android.apps.bard',
+                    'label': 'Gemini',
+                  },
+                  {'package': 'com.anthropic.claude', 'label': 'Claude'},
+                  {'package': 'xyz.chatboxapp.chatbox', 'label': 'Chatbox'},
+                  {'package': 'com.samsung.android.dialer', 'label': 'Phone'},
+                  {'package': 'com.sec.android.app.camera', 'label': 'Camera'},
+                  {'package': 'com.android.chrome', 'label': 'Chrome'},
+                  {'package': 'com.android.settings', 'label': 'Settings'},
+                ];
+              case 'batteryStatus':
+                return {'level': 72, 'charging': true};
+              case 'launch':
+                return true;
+              case 'openHomeSettings':
+                return true;
+            }
+            return null;
+          },
+        );
+  });
+
+  Future<void> pumpLauncher(WidgetTester tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(MinimalApp(prefs: prefs));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  Future<void> showApps(WidgetTester tester) async {
+    final pageView = tester.widget<PageView>(find.byType(PageView));
+    pageView.controller!.jumpToPage(1);
+    await tester.pumpAndSettle();
+  }
+
+  Finder semantic(String label) => find.byWidgetPredicate(
+    (widget) => widget is Semantics && widget.properties.label == label,
+    description: 'semantics "$label"',
+  );
+
+  testWidgets('tapping anywhere in the box focuses the search field', (
+    tester,
+  ) async {
+    await pumpLauncher(tester);
+    await showApps(tester);
+
+    final field = find.byType(TextField);
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isFalse);
+
+    // The prompt is outside the TextField itself; the box wrapper must take it.
+    await tester.tap(find.text('> '));
+    await tester.pump();
+
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+  });
+
+  testWidgets('clear target is 44 dp and leaving drops the filter', (
+    tester,
+  ) async {
+    await pumpLauncher(tester);
+    await showApps(tester);
+
+    await tester.enterText(find.byType(TextField), 'Chro');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final clear = semantic('clear search');
+    expect(clear, findsOneWidget);
+    final size = tester.getSize(clear);
+    expect(size.width, greaterThanOrEqualTo(44));
+    expect(size.height, greaterThanOrEqualTo(44));
+
+    await tester.tap(clear);
+    await tester.pump();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+    expect(find.text('Camera'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Chro');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    await tester.tap(semantic('left'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(find.byType(TextField, skipOffstage: false))
+          .focusNode!
+          .hasFocus,
+      isFalse,
+    );
+
+    final pageView = tester.widget<PageView>(find.byType(PageView));
+    pageView.controller!.jumpToPage(1);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+    expect(find.text('Camera'), findsOneWidget);
+  });
+}

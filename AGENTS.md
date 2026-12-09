@@ -131,10 +131,14 @@ the application id casually — it looks like a new app and resets both.
 
 ### Screen 2 — apps
 
-- Boxed inline search (52 dp, preset prompt inside, 15 sp, live filter, `x`
-  clears, border brightens on focus). The keyboard overlays; the page does not
-  resize (`resizeToAvoidBottomInset: false`). Filtering jumps the list to the top
-  and suppresses scroll-sync for 300 ms so the cursor cannot be left off-screen.
+- Boxed inline search (52 dp, preset prompt inside, 15 sp, live filter, border
+  brightens on focus). The whole box is a tap target — prompt and padding
+  included — not just the editable TextField. The `x` clear control has a
+  44×44 dp target. The keyboard overlays; the page does not resize
+  (`resizeToAvoidBottomInset: false`). Filtering jumps the list to the top and
+  suppresses scroll-sync for 300 ms so the cursor cannot be left off-screen.
+- Leaving screen 2 clears an active search and drops the keyboard, so coming
+  back always starts from the full alphabetical list.
 - Alphabetical list, `[A]` headers (10 sp), rows 15 sp with 1 dp vertical padding.
   Rows are **not tappable**; the pad moves the inverse cursor and `enter`
   launches. `up`/`down` auto-repeat as above.
@@ -143,8 +147,8 @@ the application id casually — it looks like a new app and resets both.
   scroll end the selection snaps to the row nearest the viewport centre, so it can
   never scroll away. Pad-driven `ensureVisible` suspends that sync.
 - Bottom-right settings icon keycap (88×52 dp) opens the settings sheet.
-- Page state (query, cursor, scroll) survives switching screens
-  (`AutomaticKeepAliveClientMixin`).
+- Cursor and scroll survive switching screens (`AutomaticKeepAliveClientMixin`);
+  an active search is intentionally reset on leave.
 
 ### Shared
 
@@ -254,7 +258,8 @@ Ubuntu Mono UFL. Add new presets only with a licence.
 2. **Flutter sends Dart ints to Kotlin as `Long`.** `call.argument<Int>` throws
    `ClassCastException`. Read `(call.argument<Any>(key) as? Number)?.toInt()`.
 3. **`PageView` disposes off-screen pages.** `AutomaticKeepAliveClientMixin` is
-   required or the apps page loses query/cursor/scroll.
+   required or the apps page loses its cursor/scroll between screens. The search
+   is deliberately cleared on leave by `_LauncherState._resetAppsSearch()`.
 4. **Measure coordinates; don't eyeball.** Screenshots are 1080×2340 but visual
    estimates were repeatedly ~100 px off. Scan borders (see §10) before tapping.
 5. **`adb shell input tap` pacing**: sub-0.8 s sequences drop/coalesce events.
