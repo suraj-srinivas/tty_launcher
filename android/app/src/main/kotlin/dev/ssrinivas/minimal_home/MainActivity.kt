@@ -1,0 +1,97 @@
+package dev.ssrinivas.minimal_home
+
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.BatteryManager
+import android.os.Build
+import android.provider.Settings
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+/**
+ * Thin bridge for the minimalist home screen. No icons are ever loaded: the UI
+ * is text-only, so the platform side only needs labels, packages and battery.
+ */
+class MainActivity : FlutterActivity() {
+    private val channelName = "dev.ssrinivas/minimal"
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getApps" -> result.success(getApps())
+                    "launch" -> {
+                        val pkg = call.argument<String>("package")
+                        result.success(pkg != null && launchApp(pkg))
+                    }
+                    "batteryLevel" -> result.success(batteryLevel())
+                    "openHomeSettings" -> result.success(openHomeSettings())
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    /**
+     * Every activity that can appear in a launcher, minus this one. The
+     * <queries> entry for MAIN/LAUNCHER in the manifest makes this visible on
+     * Android 11+ without QUERY_ALL_PACKAGES.
+     */
+    private fun getApps(): List<Map<String, Any>> {
+        val pm = packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val infos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0L))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(intent, 0)
+        }
+        val self = packageName
+        return infos.asSequence()
+            .filter { it.activityInfo.packageName != self }
+            .map {
+                mapOf(
+                    "package" to it.activityInfo.packageName,
+                    "label" to it.loadLabel(pm).toString().trim(),
+                )
+            }
+            .filter { (it["label"] as String).isNotEmpty() }
+            .distinctBy { it["package"] }
+            .sortedBy { (it["label"] as String).lowercase() }
+            .toList()
+    }
+
+    private fun launchApp(pkg: String): Boolean {
+        val intent = packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        return try {
+            startActivity(intent)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun batteryLevel(): Int {
+        val bm = getSystemService(BATTERY_SERVICE) as BatteryManager
+        return bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
+    }
+
+    private fun openHomeSettings(): Boolean {
+        val intents = listOf(
+            Intent(Settings.ACTION_HOME_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS),
+        )
+        for (intent in intents) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                startActivity(intent)
+                return true
+            } catch (e: Exception) {
+                // try the next, more general action
+            }
+        }
+        return false
+    }
+}

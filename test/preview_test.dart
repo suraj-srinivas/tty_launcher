@@ -1,0 +1,102 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:minimal_home/main.dart';
+
+/// Renders the launcher offscreen at Galaxy S24 proportions so the layout can be
+/// reviewed without the phone. Writes PNGs to /tmp/opencode/previews/.
+///
+///   flutter test test/preview_test.dart
+void main() {
+  final previewKey = GlobalKey();
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('dev.ssrinivas/minimal'),
+            (call) async {
+      switch (call.method) {
+        case 'getApps':
+          return const [
+            {'package': 'com.google.android.calendar', 'label': 'Calendar'},
+            {'package': 'com.whatsapp', 'label': 'WhatsApp'},
+            {'package': 'com.google.android.apps.maps', 'label': 'Maps'},
+            {'package': 'com.google.android.gm', 'label': 'Gmail'},
+            {'package': 'com.spotify.music', 'label': 'Spotify'},
+            {'package': 'com.google.android.apps.bard', 'label': 'Gemini'},
+            {'package': 'com.anthropic.claude', 'label': 'Claude'},
+            {'package': 'xyz.chatboxapp.chatbox', 'label': 'Chatbox'},
+            {'package': 'com.samsung.android.dialer', 'label': 'Phone'},
+            {'package': 'com.sec.android.app.camera', 'label': 'Camera'},
+            {'package': 'com.android.chrome', 'label': 'Chrome'},
+            {'package': 'com.android.settings', 'label': 'Settings'},
+          ];
+        case 'batteryLevel':
+          return 72;
+        case 'launch':
+          return true;
+        case 'openHomeSettings':
+          return true;
+      }
+      return null;
+    });
+  });
+
+  Future<void> capture(WidgetTester tester, String name) async {
+    await tester.runAsync(() async {
+      final boundary =
+          tester.renderObject<RenderRepaintBoundary>(find.byKey(previewKey));
+      final image = await boundary.toImage(pixelRatio: 2.6);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      final dir = Directory('/tmp/opencode/previews');
+      await dir.create(recursive: true);
+      await File('${dir.path}/$name.png')
+          .writeAsBytes(bytes!.buffer.asUint8List());
+    });
+  }
+
+  testWidgets('previews', (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final roboto = File(
+        '/home/ssrinivas/development/flutter/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf');
+
+    await tester.runAsync(() async {
+      final loader = FontLoader('Roboto')
+        ..addFont(
+          Future.value(ByteData.sublistView(roboto.readAsBytesSync())),
+        );
+      await loader.load();
+
+      final icons = File(
+          '/home/ssrinivas/development/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+      final iconLoader = FontLoader('MaterialIcons')
+        ..addFont(
+          Future.value(ByteData.sublistView(icons.readAsBytesSync())),
+        );
+      await iconLoader.load();
+    });
+
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      RepaintBoundary(key: previewKey, child: MinimalApp(prefs: prefs)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await capture(tester, 'home');
+
+    await tester.drag(find.byType(PageView), const Offset(-380, 0));
+    await tester.pumpAndSettle();
+    await capture(tester, 'apps');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}

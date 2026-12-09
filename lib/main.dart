@@ -1,0 +1,1388 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Minimalist home screen for a phone.
+///
+/// Deliberately text-only: no app icons, no wallpaper, no weather. A clock with
+/// a battery ring, the date, a short list of favourites, phone and camera in the
+/// bottom corners, and an alphabetical app list one swipe to the left.
+///
+/// Platform side lives in MainActivity.kt (MethodChannel `dev.ssrinivas/minimal`).
+
+const MethodChannel _channel = MethodChannel('dev.ssrinivas/minimal');
+
+const List<String> _dialerPackages = [
+  'com.samsung.android.dialer',
+  'com.google.android.dialer',
+  'com.android.dialer',
+  'com.oneplus.dialer',
+];
+
+const List<String> _cameraPackages = [
+  'com.sec.android.app.camera',
+  'com.google.android.GoogleCamera',
+  'com.android.camera2',
+  'com.android.camera',
+];
+
+/// The exact favourites, in the exact order, from the minimalist phone home
+/// screen on this S24. One-time seed for `favorites_seed`.
+const List<String> _seedFavorites = [
+  'com.google.android.calendar',
+  'com.whatsapp',
+  'com.google.android.apps.maps',
+  'com.google.android.gm',
+  'com.spotify.music',
+  'com.google.android.apps.bard',
+  'com.anthropic.claude',
+  'xyz.chatboxapp.chatbox',
+];
+
+const List<String> _defaultFavoriteCandidates = [
+  'com.google.android.apps.messaging',
+  'com.samsung.android.messaging',
+  'com.android.chrome',
+  'com.google.android.apps.maps',
+  'com.sec.android.app.sbrowser',
+  'com.google.android.calendar',
+  'com.samsung.android.calendar',
+];
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Hide the status bar: the launcher's own clock and battery ring replace it.
+  // The navigation bar stays so gestures and buttons keep working.
+  await SystemChrome.setEnabledSystemUIMode(
+    SystemUiMode.manual,
+    overlays: [SystemUiOverlay.bottom],
+  );
+  final prefs = await SharedPreferences.getInstance();
+  runApp(MinimalApp(prefs: prefs));
+}
+
+/// The two palettes. Everything is monochrome; the only choice is which end of
+/// the scale is the background.
+class Palette {
+  const Palette({required this.light});
+
+  final bool light;
+
+  // Dark values are sampled from the reference home screen (bg #264653,
+  // text #F9FAFA, date #E6EAEB).
+  Color get bg => light ? const Color(0xFFF4F2ED) : const Color(0xFF264653);
+  Color get fg => light ? const Color(0xFF121211) : const Color(0xFFF9FAFA);
+  Color get muted => light ? const Color(0xFF8C877D) : const Color(0xFFA6BCC2);
+  Color get line => light ? const Color(0xFFDCD7CD) : const Color(0xFF3E5A66);
+  Color get surface => light ? const Color(0xFFFBFAF7) : const Color(0xFF1D3742);
+}
+
+class MinimalApp extends StatefulWidget {
+  const MinimalApp({super.key, required this.prefs});
+
+  final SharedPreferences prefs;
+
+  @override
+  State<MinimalApp> createState() => _MinimalAppState();
+}
+
+class _MinimalAppState extends State<MinimalApp> {
+  late bool _light;
+  late Palette _palette;
+
+  @override
+  void initState() {
+    super.initState();
+    _light = widget.prefs.getBool('light') ?? false;
+    _palette = Palette(light: _light);
+  }
+
+  void _setLight(bool value) {
+    if (value == _light) return;
+    widget.prefs.setBool('light', value);
+    setState(() {
+      _light = value;
+      _palette = Palette(light: value);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = _light ? Brightness.light : Brightness.dark;
+    return MaterialApp(
+      title: 'srj terminal phone',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        brightness: brightness,
+        scaffoldBackgroundColor: _palette.bg,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: _palette.fg,
+          brightness: brightness,
+          surface: _palette.surface,
+        ),
+        fontFamily: 'Roboto',
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: Colors.transparent,
+        textSelectionTheme: TextSelectionThemeData(
+          cursorColor: _palette.fg,
+          selectionColor: _palette.fg.withValues(alpha: 0.20),
+          selectionHandleColor: _palette.fg,
+        ),
+      ),
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: media.textScaler.clamp(maxScaleFactor: 1.25),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+      home: Launcher(
+        palette: _palette,
+        prefs: widget.prefs,
+        onThemeChanged: _setLight,
+      ),
+    );
+  }
+}
+
+class AppEntry {
+  const AppEntry({required this.package, required this.label});
+
+  final String package;
+  final String label;
+}
+
+class Launcher extends StatefulWidget {
+  const Launcher({
+    super.key,
+    required this.palette,
+    required this.prefs,
+    required this.onThemeChanged,
+  });
+
+  final Palette palette;
+  final SharedPreferences prefs;
+  final ValueChanged<bool> onThemeChanged;
+
+  @override
+  State<Launcher> createState() => _LauncherState();
+}
+
+class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
+  final PageController _pages = PageController();
+  final GlobalKey _homeKey = GlobalKey();
+
+  List<AppEntry> _apps = const [];
+  List<String> _favorites = const [];
+  int _battery = 0;
+  DateTime _now = DateTime.now();
+  int _page = 0;
+  bool _loaded = false;
+  Timer? _ticker;
+
+  Palette get p => widget.palette;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _favorites = widget.prefs.getStringList('favorites') ?? const [];
+    _ticker = Timer.periodic(const Duration(seconds: 20), (_) => _tick());
+    _reload();
+    _refreshBattery();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _ticker?.cancel();
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _tick();
+      _reload();
+      if (_page != 0) _pages.jumpToPage(0);
+    }
+  }
+
+  void _tick() {
+    if (!mounted) return;
+    setState(() => _now = DateTime.now());
+    _refreshBattery();
+  }
+
+  Future<void> _refreshBattery() async {
+    try {
+      final level = await _channel.invokeMethod<int>('batteryLevel');
+      if (mounted && level != null && level != _battery) {
+        setState(() => _battery = level);
+      }
+    } on PlatformException {
+      // Battery is cosmetic; leave the last known value.
+    }
+  }
+
+  Future<void> _reload() async {
+    try {
+      final raw = await _channel.invokeMethod<List<Object?>>('getApps');
+      final overrides = _labelOverrides();
+      final apps = <AppEntry>[];
+      for (final item in raw ?? const <Object?>[]) {
+        if (item is! Map) continue;
+        final package = item['package'] as String?;
+        final label = item['label'] as String?;
+        if (package == null || label == null) continue;
+        apps.add(AppEntry(package: package, label: overrides[package] ?? label));
+      }
+      apps.sort(
+        (a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()),
+      );
+      // Two packages can share a label (Google and Samsung Messages both show
+      // as "Messages"). A text list cannot tell them apart, so keep one; the
+      // tie-break is the package name, which is stable across queries.
+      final unique = <AppEntry>[];
+      final seenLabels = <String>{};
+      for (final app in apps) {
+        if (seenLabels.add(app.label)) unique.add(app);
+      }
+      // Drop stored favourites whose package is gone or now hidden by the
+      // label dedupe, so the count in settings matches what is on screen.
+      final byPackage = {for (final app in unique) app.package: app};
+      final seenFavoriteLabels = <String>{};
+      final cleanedFavorites = <String>[];
+      for (final package in _favorites) {
+        final app = byPackage[package];
+        if (app == null) continue;
+        if (!seenFavoriteLabels.add(app.label)) continue;
+        cleanedFavorites.add(package);
+      }
+      final seeded = <String>[];
+      for (final package in _seedFavorites) {
+        if (byPackage.containsKey(package)) seeded.add(package);
+      }
+      final seedVersion = widget.prefs.getInt('favorites_seed') ?? 0;
+      if (!mounted) return;
+      setState(() {
+        _apps = unique;
+        _loaded = true;
+        if (seedVersion < 2 && seeded.isNotEmpty) {
+          _favorites = seeded;
+        } else if (cleanedFavorites.isEmpty) {
+          _favorites = _defaultFavorites(unique);
+        } else {
+          _favorites = cleanedFavorites;
+        }
+        widget.prefs.setStringList('favorites', _favorites);
+        widget.prefs.setInt('favorites_seed', 2);
+      });
+    } on PlatformException {
+      if (!mounted) return;
+      setState(() => _loaded = true);
+    }
+  }
+
+  Map<String, String> _labelOverrides() {
+    final raw = widget.prefs.getString('label_overrides');
+    if (raw != null) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          return {
+            for (final entry in decoded.entries)
+              entry.key.toString(): entry.value.toString(),
+          };
+        }
+      } catch (_) {
+        // Fall through to the seed below.
+      }
+    }
+    // The reference theme renames Chatbox to CloudAI; mirror that until there
+    // is a rename UI.
+    const seeded = {'xyz.chatboxapp.chatbox': 'CloudAI'};
+    widget.prefs.setString('label_overrides', jsonEncode(seeded));
+    return seeded;
+  }
+
+  List<String> _defaultFavorites(List<AppEntry> apps) {
+    final labelByPackage = {for (final app in apps) app.package: app.label};
+    final labels = <String>{};
+    final picks = <String>[];
+    for (final candidate in _defaultFavoriteCandidates) {
+      if (picks.length >= 4) break;
+      final label = labelByPackage[candidate];
+      if (label == null) continue;
+      if (!labels.add(label)) continue;
+      picks.add(candidate);
+    }
+    for (final app in apps) {
+      if (picks.length >= 3) break;
+      if (_dialerPackages.contains(app.package)) continue;
+      if (_cameraPackages.contains(app.package)) continue;
+      if (!labels.add(app.label)) continue;
+      picks.add(app.package);
+    }
+    return picks;
+  }
+
+  String? _labelOf(String package) {
+    for (final app in _apps) {
+      if (app.package == package) return app.label;
+    }
+    return null;
+  }
+
+  AppEntry? _firstMatch(List<String> preferred) {
+    for (final package in preferred) {
+      for (final app in _apps) {
+        if (app.package == package) return app;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _launch(String package) async {
+    try {
+      await _channel.invokeMethod<bool>('launch', {'package': package});
+    } on PlatformException {
+      // Nothing useful to show; the launcher stays put.
+    }
+  }
+
+  // ---------------------------------------------------------------- clock ---
+
+  String get _timeText {
+    final hour = _now.hour % 12 == 0 ? 12 : _now.hour % 12;
+    final minute = _now.minute.toString().padLeft(2, '0');
+    final meridiem = _now.hour < 12 ? 'AM' : 'PM';
+    return '$hour:$minute $meridiem';
+  }
+
+  String get _dateText {
+    const weekdays = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
+    const months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    return '${weekdays[_now.weekday - 1]}, ${_now.day}${_ordinalSuffix(_now.day)} ${months[_now.month - 1]}';
+  }
+
+  String _ordinalSuffix(int day) {
+    if (day >= 11 && day <= 13) return 'th';
+    return switch (day % 10) { 1 => 'st', 2 => 'nd', 3 => 'rd', _ => 'th' };
+  }
+
+  // -------------------------------------------------------------- overlays ---
+
+  void _openSearch() {
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'search',
+      barrierColor: p.bg,
+      transitionDuration: const Duration(milliseconds: 160),
+      pageBuilder: (context, _, _) => SearchSheet(
+        palette: p,
+        apps: _apps,
+        onLaunch: _launch,
+      ),
+      transitionBuilder: (context, animation, _, child) {
+        return FadeTransition(opacity: animation, child: child);
+      },
+    );
+  }
+
+  Future<void> _openSettings() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: p.surface,
+      showDragHandle: false,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
+      ),
+      builder: (context) => SettingsSheet(
+        palette: p,
+        light: widget.prefs.getBool('light') ?? false,
+        favorites: _favorites,
+        onEditFavorites: _editFavorites,
+        onThemeChanged: widget.onThemeChanged,
+        onOpenHomeSettings: () => _channel.invokeMethod<bool>('openHomeSettings'),
+      ),
+    );
+  }
+
+  Future<void> _editFavorites() async {
+    final result = await Navigator.of(context).push<List<String>>(
+      MaterialPageRoute(
+        builder: (context) => FavoritesEditor(
+          palette: p,
+          apps: _apps,
+          selected: _favorites,
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      _favorites = result;
+      widget.prefs.setStringList('favorites', result);
+    });
+  }
+
+  // ------------------------------------------------------------------ ui ---
+
+  @override
+  Widget build(BuildContext context) {
+    final overlay = p.light
+        ? SystemUiOverlayStyle.dark.copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: p.bg,
+            systemNavigationBarDividerColor: p.bg,
+            systemNavigationBarContrastEnforced: false,
+            systemNavigationBarIconBrightness: Brightness.dark,
+          )
+        : SystemUiOverlayStyle.light.copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: p.bg,
+            systemNavigationBarDividerColor: p.bg,
+            systemNavigationBarContrastEnforced: false,
+            systemNavigationBarIconBrightness: Brightness.light,
+          );
+
+    final dialer = _firstMatch(_dialerPackages);
+    final camera = _firstMatch(_cameraPackages);
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlay,
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          if (_page != 0) _pages.jumpToPage(0);
+        },
+        child: Scaffold(
+          backgroundColor: p.bg,
+          body: PageView(
+            controller: _pages,
+            onPageChanged: (index) => setState(() => _page = index),
+            children: [
+              _HomePage(
+                key: _homeKey,
+                palette: p,
+                time: _timeText,
+                date: _dateText,
+                battery: _battery,
+                favorites: _favoriteRows(),
+                onLaunch: _launch,
+                onSearch: _openSearch,
+                onSettings: _openSettings,
+                onPhone: dialer == null ? _openSearch : () => _launch(dialer.package),
+                onCamera: camera == null ? _openSearch : () => _launch(camera.package),
+              ),
+              _AppsPage(
+                palette: p,
+                apps: _apps,
+                loaded: _loaded,
+                onLaunch: _launch,
+                onSearch: _openSearch,
+                onSettings: _openSettings,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<_Favorite> _favoriteRows() {
+    final rows = <_Favorite>[];
+    final seenLabels = <String>{};
+    for (final package in _favorites) {
+      final label = _labelOf(package);
+      if (label == null) continue;
+      if (!seenLabels.add(label)) continue;
+      rows.add(_Favorite(label: label, package: package));
+    }
+    return rows;
+  }
+}
+
+class _Favorite {
+  const _Favorite({required this.label, required this.package});
+
+  final String label;
+  final String package;
+}
+
+// ------------------------------------------------------------------ pages ---
+
+class _HomePage extends StatelessWidget {
+  const _HomePage({
+    super.key,
+    required this.palette,
+    required this.time,
+    required this.date,
+    required this.battery,
+    required this.favorites,
+    required this.onLaunch,
+    required this.onSearch,
+    required this.onSettings,
+    required this.onPhone,
+    required this.onCamera,
+  });
+
+  final Palette palette;
+  final String time;
+  final String date;
+  final int battery;
+  final List<_Favorite> favorites;
+  final ValueChanged<String> onLaunch;
+  final VoidCallback onSearch;
+  final VoidCallback onSettings;
+  final VoidCallback onPhone;
+  final VoidCallback onCamera;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragEnd: (details) {
+          if (details.primaryVelocity != null && details.primaryVelocity! < -220) {
+            onSearch();
+          }
+        },
+        onLongPress: onSettings,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 38),
+              Center(
+                child: _Clock(
+                  palette: palette,
+                  time: time,
+                  date: date,
+                  battery: battery,
+                ),
+              ),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (var i = 0; i < favorites.length; i++)
+                          _QuietTap(
+                            onTap: () => onLaunch(favorites[i].package),
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                bottom: i == favorites.length - 1 ? 0 : 26,
+                              ),
+                              child: Text(
+                                favorites[i].label,
+                                style: TextStyle(
+                                  color: palette.fg,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w400,
+                                  letterSpacing: 0.2,
+                                  height: 1.1,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _CornerAction(
+                    palette: palette,
+                    icon: Icons.phone,
+                    onTap: onPhone,
+                  ),
+                  _CornerAction(
+                    palette: palette,
+                    icon: Icons.camera_alt,
+                    onTap: onCamera,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Clock extends StatelessWidget {
+  const _Clock({
+    required this.palette,
+    required this.time,
+    required this.date,
+    required this.battery,
+  });
+
+  final Palette palette;
+  final String time;
+  final String date;
+  final int battery;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 168,
+      height: 168,
+      child: CustomPaint(
+        painter: _BatteryRingPainter(
+          level: battery.clamp(0, 100) / 100,
+          color: palette.fg,
+          track: palette.line.withValues(alpha: 0.2),
+        ),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 158,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    time,
+                    style: TextStyle(
+                      color: palette.fg,
+                      fontSize: 36,
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: -0.6,
+                      height: 1.0,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 3),
+              SizedBox(
+                width: 148,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    date,
+                    style: TextStyle(
+                      color: palette.fg.withValues(alpha: 0.88),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BatteryRingPainter extends CustomPainter {
+  const _BatteryRingPainter({
+    required this.level,
+    required this.color,
+    required this.track,
+  });
+
+  final double level;
+  final Color color;
+  final Color track;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.shortestSide / 2 - 1.5;
+    final trackPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = track;
+    canvas.drawCircle(center, radius, trackPaint);
+
+    if (level <= 0) return;
+    final glow = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round
+      ..color = color;
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -math.pi / 2,
+      2 * math.pi * level,
+      false,
+      glow,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BatteryRingPainter old) {
+    return old.level != level || old.color != color || old.track != track;
+  }
+}
+
+class _CornerAction extends StatefulWidget {
+  const _CornerAction({
+    required this.palette,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final Palette palette;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  State<_CornerAction> createState() => _CornerActionState();
+}
+
+class _CornerActionState extends State<_CornerAction> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapCancel: () => setState(() => _pressed = false),
+      onTapUp: (_) => setState(() => _pressed = false),
+      onTap: widget.onTap,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 90),
+        opacity: _pressed ? 0.45 : 1,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Icon(
+            widget.icon,
+            size: 24,
+            color: widget.palette.fg,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuietTap extends StatefulWidget {
+  const _QuietTap({required this.onTap, required this.child});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_QuietTap> createState() => _QuietTapState();
+}
+
+class _QuietTapState extends State<_QuietTap> {
+  bool _pressed = false;
+
+  void _set(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _set(true),
+      onTapCancel: () => _set(false),
+      onTapUp: (_) => _set(false),
+      onTap: widget.onTap,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 90),
+        opacity: _pressed ? 0.4 : 1,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _AppsPage extends StatelessWidget {
+  const _AppsPage({
+    required this.palette,
+    required this.apps,
+    required this.loaded,
+    required this.onLaunch,
+    required this.onSearch,
+    required this.onSettings,
+  });
+
+  final Palette palette;
+  final List<AppEntry> apps;
+  final bool loaded;
+  final ValueChanged<String> onLaunch;
+  final VoidCallback onSearch;
+  final VoidCallback onSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragEnd: (details) {
+          if (details.primaryVelocity != null && details.primaryVelocity! < -220) {
+            onSearch();
+          }
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 30),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 20),
+              _QuietTap(
+                onTap: onSearch,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Row(
+                    children: [
+                      Icon(Icons.search, size: 16, color: palette.muted),
+                      const SizedBox(width: 10),
+                      Text(
+                        'search',
+                        style: TextStyle(
+                          color: palette.muted,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                child: !loaded
+                    ? const SizedBox.shrink()
+                    : ListView.builder(
+                        padding: const EdgeInsets.only(top: 4, bottom: 24),
+                        itemCount: apps.length,
+                        itemBuilder: (context, index) {
+                          final app = apps[index];
+                          final showHeader = index == 0 ||
+                              app.label[0].toUpperCase() !=
+                                  apps[index - 1].label[0].toUpperCase();
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (showHeader)
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                    top: index == 0 ? 0 : 22,
+                                    bottom: 6,
+                                  ),
+                                  child: Text(
+                                    app.label[0].toUpperCase(),
+                                    style: TextStyle(
+                                      color: palette.muted,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                      letterSpacing: 2,
+                                    ),
+                                  ),
+                                ),
+                              _QuietTap(
+                                onTap: () => onLaunch(app.package),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 9,
+                                  ),
+                                  child: Text(
+                                    app.label,
+                                    style: TextStyle(
+                                      color: palette.fg,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w300,
+                                      letterSpacing: 0.1,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: _CornerAction(
+                  palette: palette,
+                  icon: Icons.settings_outlined,
+                  onTap: onSettings,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// --------------------------------------------------------------- overlays ---
+
+class SearchSheet extends StatefulWidget {
+  const SearchSheet({
+    super.key,
+    required this.palette,
+    required this.apps,
+    required this.onLaunch,
+  });
+
+  final Palette palette;
+  final List<AppEntry> apps;
+  final ValueChanged<String> onLaunch;
+
+  @override
+  State<SearchSheet> createState() => _SearchSheetState();
+}
+
+class _SearchSheetState extends State<SearchSheet> {
+  final TextEditingController _controller = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  List<AppEntry> get _results {
+    final query = _query.trim().toLowerCase();
+    if (query.isEmpty) return widget.apps;
+    return widget.apps
+        .where((app) => app.label.toLowerCase().contains(query))
+        .toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.palette;
+    return Scaffold(
+      backgroundColor: p.bg,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 30),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _controller,
+                      autofocus: true,
+                      cursorWidth: 1.5,
+                      style: TextStyle(
+                        color: p.fg,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w300,
+                      ),
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        isDense: true,
+                        hintText: 'apps',
+                        hintStyle: TextStyle(
+                          color: p.muted,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w300,
+                        ),
+                      ),
+                      onChanged: (value) => setState(() => _query = value),
+                      onSubmitted: (_) {
+                        final results = _results;
+                        if (results.isNotEmpty) {
+                          widget.onLaunch(results.first.package);
+                          Navigator.of(context).maybePop();
+                        }
+                      },
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 16),
+                      child: Text(
+                        'close',
+                        style: TextStyle(
+                          color: p.muted,
+                          fontSize: 13,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Divider(color: p.line, height: 26, thickness: 1),
+              Expanded(
+                child: ListView.builder(
+                  padding: EdgeInsets.zero,
+                  itemCount: _results.length,
+                  itemBuilder: (context, index) {
+                    final app = _results[index];
+                    return _QuietTap(
+                      onTap: () {
+                        widget.onLaunch(app.package);
+                        Navigator.of(context).maybePop();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Text(
+                          app.label,
+                          style: TextStyle(
+                            color: p.fg,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w300,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SettingsSheet extends StatefulWidget {
+  const SettingsSheet({
+    super.key,
+    required this.palette,
+    required this.light,
+    required this.favorites,
+    required this.onEditFavorites,
+    required this.onThemeChanged,
+    required this.onOpenHomeSettings,
+  });
+
+  final Palette palette;
+  final bool light;
+  final List<String> favorites;
+  final Future<void> Function() onEditFavorites;
+  final ValueChanged<bool> onThemeChanged;
+  final Future<Object?> Function() onOpenHomeSettings;
+
+  @override
+  State<SettingsSheet> createState() => _SettingsSheetState();
+}
+
+class _SettingsSheetState extends State<SettingsSheet> {
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.palette;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(28, 16, 28, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 3,
+                decoration: BoxDecoration(
+                  color: p.line,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 26),
+            Text(
+              'display',
+              style: TextStyle(
+                color: p.muted,
+                fontSize: 11,
+                letterSpacing: 2,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                _Choice(
+                  label: 'slate',
+                  selected: !widget.light,
+                  palette: p,
+                  onTap: () {
+                    widget.onThemeChanged(false);
+                    Navigator.of(context).pop();
+                  },
+                ),
+                const SizedBox(width: 10),
+                _Choice(
+                  label: 'paper',
+                  selected: widget.light,
+                  palette: p,
+                  onTap: () {
+                    widget.onThemeChanged(true);
+                    Navigator.of(context).pop();
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 28),
+            _SheetRow(
+              palette: p,
+              label: 'edit favourites',
+              trailing: '${widget.favorites.length} ›',
+              onTap: () async {
+                Navigator.of(context).pop();
+                await widget.onEditFavorites();
+              },
+            ),
+            _SheetRow(
+              palette: p,
+              label: 'set as home app',
+              trailing: '›',
+              onTap: () {
+                widget.onOpenHomeSettings();
+                Navigator.of(context).pop();
+              },
+            ),
+            const SizedBox(height: 18),
+            Text(
+              'srj terminal phone',
+              style: TextStyle(
+                color: p.muted,
+                fontSize: 11,
+                letterSpacing: 0.6,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Choice extends StatelessWidget {
+  const _Choice({
+    required this.label,
+    required this.selected,
+    required this.palette,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Palette palette;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: selected ? p.fg : p.line,
+            width: 1,
+          ),
+          borderRadius: BorderRadius.circular(2),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? p.fg : p.muted,
+            fontSize: 13,
+            letterSpacing: 0.4,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetRow extends StatelessWidget {
+  const _SheetRow({
+    required this.palette,
+    required this.label,
+    required this.trailing,
+    required this.onTap,
+  });
+
+  final Palette palette;
+  final String label;
+  final String trailing;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 13),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: palette.fg,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w300,
+                ),
+              ),
+            ),
+            Text(
+              trailing,
+              style: TextStyle(color: palette.muted, fontSize: 15),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class FavoritesEditor extends StatefulWidget {
+  const FavoritesEditor({
+    super.key,
+    required this.palette,
+    required this.apps,
+    required this.selected,
+  });
+
+  final Palette palette;
+  final List<AppEntry> apps;
+  final List<String> selected;
+
+  @override
+  State<FavoritesEditor> createState() => _FavoritesEditorState();
+}
+
+class _FavoritesEditorState extends State<FavoritesEditor> {
+  late final List<String> _selected = [...widget.selected];
+
+  void _toggle(String package) {
+    setState(() {
+      if (_selected.contains(package)) {
+        _selected.remove(package);
+      } else {
+        _selected.add(package);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.palette;
+    return Scaffold(
+      backgroundColor: p.bg,
+      appBar: AppBar(
+        backgroundColor: p.bg,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        titleSpacing: 0,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back, color: p.fg, size: 20),
+          onPressed: () => Navigator.of(context).pop(_selected),
+        ),
+        title: Text(
+          'favourites',
+          style: TextStyle(
+            color: p.muted,
+            fontSize: 13,
+            letterSpacing: 0.8,
+            fontWeight: FontWeight.w400,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(_selected),
+            child: Text(
+              'done',
+              style: TextStyle(color: p.fg, fontSize: 14),
+            ),
+          ),
+        ],
+      ),
+      body: ListView.builder(
+        padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 8),
+        itemCount: widget.apps.length,
+        itemBuilder: (context, index) {
+          final app = widget.apps[index];
+          final selected = _selected.contains(app.package);
+          return _QuietTap(
+            onTap: () => _toggle(app.package),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      app.label,
+                      style: TextStyle(
+                        color: selected ? p.fg : p.muted,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w300,
+                      ),
+                    ),
+                  ),
+                  if (selected)
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: p.fg,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
