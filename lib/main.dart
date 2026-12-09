@@ -2238,6 +2238,7 @@ class _AppsPageState extends State<_AppsPage>
                         onEnter: () => _enter(apps),
                         onDown: () => _move(1, apps),
                         onLeft: widget.onLeft,
+                        boxPageKey: true,
                         emphasizeEnter: true,
                       ),
                     ),
