@@ -1,118 +1,113 @@
-# srj terminal phone — a text-only home screen for the Galaxy S24
+# srj terminal phone — a terminal home screen for the Galaxy S24
 
-**Agents / contributors: read [`AGENTS.md`](./AGENTS.md) first.** It documents the
-branches and variants, the device, the pad navigation, the platform channel, the
-presets, and the traps already hit (PageView disposal, `ensureVisible` twitching
-the pager, Long-vs-Int channel casts, ADB tap pacing).
+**Agents / contributors: read [`AGENTS.md`](./AGENTS.md) first.** It has the
+device facts, build/deploy commands, code map, platform channel, resource rules,
+and every trap already hit (PageView disposal, `ensureVisible` twitching the
+pager, Long-vs-Int channel casts, ADB tap pacing, battery simulation).
 
 A Flutter launcher rebuilt from the look of the "minimalist phone" home screen on
-this S24: no icons, no wallpaper, no widgets.
-
-This is the shipping build (`main`): a terminal UI driven by a right-hand pad
-instead of touch, with minimal Lucide line icons. The first screen shows the clock, date, label-free battery bar
-(with a drawn lightning bolt while charging) and the favourite apps; the second
-is a searchable app list. `up` / `enter` / `down` move an inverse-video cursor and
-launch (hold up/down to keep scrolling), and a single arrow per screen moves
-between them (right on the first, left on the second). Dragging the app list
-moves the cursor with it, so the selection never leaves the screen. Neither list
-is tappable and page swipes are disabled.
+this S24: no app icons, no wallpaper behind the UI, no widgets. The interface is a
+terminal: a clock and battery bar, a pad-driven favourites list, and a searchable
+app list. Control keys carry minimal [Lucide](https://lucide.dev) line icons.
 
 - Package: `dev.ssrinivas.minimal_home` · label **srj terminal phone**
-- Status: **set as the default home app** on the S24 (2026-12-08)
+- Status: **default home app** on the S24 · repo `main`
+- Device: SM-S921U1 (Galaxy S24), Android 17 / API 37, 360×780 dp canvas
 - Local project: `~/Work/minimal_home`
-- 8 favourites: Calendar, WhatsApp, Maps, Gmail, Spotify, Gemini, Claude, CloudAI
-- Screenshots: `/tmp/opencode/h1.png` (home), `/tmp/opencode/s2.png` (search)
+
+## How it works
+
+- **Screen 1** — 24 h clock with seconds, date, and a label-free battery bar (a
+  lightning bolt appears while charging). Below it, the favourites. Nothing in
+  the list is tappable: the right-hand pad moves an inverse-video cursor and
+  `enter` launches. `up`/`down` auto-repeat while held. The pad has a single
+  `right` arrow to open the apps screen.
+- **Screen 2** — a boxed inline search and the alphabetical app list, driven by
+  the same pad (single `left` arrow to go back). Typing filters live; dragging
+  the list carries the cursor with it so it never leaves the screen.
+- **Bottom keys** — phone, camera and settings are icon keycaps, not text. A
+  missing dialer/camera opens the apps screen instead.
+- **Settings** (long-press anywhere) — preset picker, lock-screen wallpaper,
+  favourites editor, shortcut to the system Home-app setting.
+- Page swipes, list taps and the old swipe-up search are disabled by design.
 
 ## Versions
 
-- **`main`** — the current shipping build: terminal UI, pad navigation, five
-  presets, lock-screen wallpaper.
-- **tag `v1.0-standard`** — the original slate "minimalist phone" rebuild, kept
-  for history. The development branches (`standard`, `variation-*`) have been
-  retired now that this build shipped.
+- **`main`** — the shipping build: six presets, pad navigation, inline search,
+  generated lock wallpaper.
+- **tag `v1.0-standard`** — the original slate "minimalist phone" rebuild with a
+  clock ring and touch navigation, kept for history. The old `standard` /
+  `variation-*` branches are retired.
 
-## Device facts (these drive the layout)
+## Presets
 
-| | |
-|---|---|
-| Model | SM-S921U1 (Galaxy S24, One UI) |
-| Android | 17 / API 37, `arm64-v8a` |
-| Panel | 1080×2340 @ 480 dpi → **360×780 dp canvas**, dpr 3.0 |
-| ADB | wireless, `adb connect 192.168.1.126:38343` (pairing port changes each time; use `adb mdns services` to find `_adb-tls-pairing._tcp`) |
-| Status bar | hidden (`SystemUiMode.manual`, overlays `[bottom]`); nav bar kept |
+| id | palette | font | prompt | selection |
+|---|---|---|---|---|
+| `green` | `#33FF33` on black, scanlines | JetBrains Mono | `>` | inverse |
+| `amber` | `#FFB000` on black, scanlines | IBM Plex Mono | `»` | inverse |
+| `dos` | `#E8E8E8` on `#080808`, scanlines | VT323 | `>` | inverse; uppercase listing |
+| `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` | blue `#268BD2` |
+| `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | orange `#E95420` |
+| `paper` | `#F4F2ED` / `#121211` | JetBrains Mono | — | inverse (light mode) |
+
+Fonts and Lucide icon masks are bundled under `assets/` with their licences
+(`assets/fonts/`, `assets/icons/NOTICE.md`).
 
 ## Build + deploy
 
 ```bash
 export JAVA_HOME=$HOME/.local/opt/jdk17 ANDROID_HOME=$HOME/Android/Sdk PATH=$HOME/.local/bin:$PATH
 cd ~/Work/minimal_home
+flutter pub get
 flutter analyze
-flutter build apk --release --target-platform android-arm64   # ~16 s after the first build
+flutter test
+flutter build apk --release --target-platform android-arm64    # ~16-20 s
 adb -s 192.168.1.126:38343 install -r build/app/outputs/flutter-apk/app-release.apk
+adb -s 192.168.1.126:38343 shell am force-stop dev.ssrinivas.minimal_home
 adb -s 192.168.1.126:38343 shell am start -n dev.ssrinivas.minimal_home/.MainActivity
 ```
 
-It is the default home app. To set it again after a reset, or to verify:
+Wireless ADB: `adb connect 192.168.1.126:38343`. If pairing expired, re-pair and
+locate the new ports with `adb mdns services` (`_adb-tls-pairing._tcp`, then
+`_adb-tls-connect._tcp`).
+
+Default home (already set; needed after a reset):
 
 ```bash
 adb shell cmd package set-home-activity dev.ssrinivas.minimal_home/.MainActivity
 adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME
 ```
 
-To revert to the minimalist phone launcher: **Settings → Apps → Choose default
-apps → Home app → minimalist phone** (or `com.qqlabs.minimalistlauncher`).
-
-The APK is signed with the debug key (fine for local use).
-
-## Design notes
-
-- Dark palettes come from the preset table above (default: phosphor green
-  `#33FF33` on `#000000`). The original slate `#264653` palette lives only in the
-  `v1.0-standard` tag. Light "paper" is the alternate.
-- Clock: 12-hour with AM/PM, ordinal date (`Tuesday, 8th December`) **inside** the
-  168 dp battery ring. The ring is battery percentage, 1.5 dp stroke.
-- Favourites: 20 sp with a 14 dp row gap (10 dp on `dos`), 20 dp left margin,
-  vertically centred between the clock and the pad.
-- Apps page: swipe left; letter-sectioned text list, search row on top, cog
-  bottom-right. Swipe up on either page opens search. Back always returns home.
-- Long-press the home screen for settings (palette, favourites editor, Home app
-  shortcut).
+Revert: **Settings → Apps → Choose default apps → Home app → minimalist phone**
+(`com.qqlabs.minimalistlauncher`). The APK is debug-signed, for local use.
 
 ## Preferences (`SharedPreferences`, app-private)
 
 | Key | Type | Meaning |
 |---|---|---|
-| `favorites` | StringList | ordered packages shown on home |
-| `favorites_seed` | int | `2` once the reference order has been seeded |
-| `label_overrides` | JSON string | display-name overrides, `package → label` |
+| `favorites` | StringList | ordered packages on the home screen |
+| `favorites_seed` | int | `2` once the reference order was seeded |
+| `label_overrides` | JSON | `package → label`; seeded `xyz.chatboxapp.chatbox → CloudAI` |
 | `light` | bool | paper palette |
-| `terminal_style` | string | `green`, `amber`, `dos`, `solarized`, `ubuntu` (`vt220` is aliased to `dos`) |
+| `terminal_style` | string | `green` / `amber` / `dos` / `solarized` / `ubuntu` |
 
-`pm clear dev.ssrinivas.minimal_home` resets everything and re-seeds the reference
-favourites on next start.
-
-Seeded order (`_seedFavorites` in `lib/main.dart`):
-
-| Label | Package |
-|---|---|
-| Calendar | `com.google.android.calendar` |
-| WhatsApp | `com.whatsapp` |
-| Maps | `com.google.android.apps.maps` |
-| Gmail | `com.google.android.gm` |
-| Spotify | `com.spotify.music` |
-| Gemini | `com.google.android.apps.bard` |
-| Claude | `com.anthropic.claude` |
-| CloudAI | `xyz.chatboxapp.chatbox` (renamed from Chatbox in the reference) |
+`pm clear dev.ssrinivas.minimal_home` resets everything and re-seeds the
+favourites: Calendar, WhatsApp, Maps, Gmail, Spotify, Gemini, Claude, CloudAI
+(Google Calendar, WhatsApp, Google Maps, Gmail, Spotify, Gemini, Claude, Chatbox).
+On this device the user has also added Messages and Settings.
 
 ## Layout / limits
 
 - `lib/main.dart` is the whole UI; `MainActivity.kt` is a thin MethodChannel
-  (`getApps`, `launch`, `batteryLevel`, `openHomeSettings`).
-- Apps with identical labels (Google and Samsung Messages both "Messages") are
-  collapsed to one entry, tie-break by package name.
-- No rename UI yet: `label_overrides` is seeded, not editable in-app.
-- Clock is fixed to 12-hour (matching the reference), and the status bar is
-  hidden. Both are one-line changes.
-- Search matches app labels only (no contacts/settings providers yet).
+  (`getApps`, `launch`, `batteryStatus`, `openHomeSettings`,
+  `setTerminalWallpaper`).
+- Apps with identical labels (Google + Samsung Messages both "Messages") collapse
+  to one entry, tie-break by package.
+- No rename UI: `label_overrides` is seeded, not editable in-app.
+- Search covers app labels only.
+- A launcher cannot restyle One UI's keyguard; the generated wallpaper only
+  paints the background behind Samsung's clock.
+- Clock and battery poll stop while backgrounded; app-list reloads are throttled
+  to 15 s.
 - `test/preview_test.dart` renders the UI offscreen at 360×780 and writes PNGs to
-  `/tmp/opencode/previews/` — useful when the phone is not connected.
+  `/tmp/opencode/previews/` when the phone is not connected.

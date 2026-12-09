@@ -4,31 +4,35 @@ Handoff notes for any agent (or human) picking this up. Written from the state o
 the machine and the S24 as of 2026-12-08. If something here disagrees with the
 device or the code, trust the device/code and update this file.
 
+**Quick path:** build/deploy in §4 · current UX in §5 · code map in §6 · design
+constants in §8 · read §9 before scripting anything on the device · resource rules
+in §11 are load-bearing for an always-on launcher.
+
 ---
 
 ## 1. What this is
 
 A custom Android home screen for a Galaxy S24, written in Flutter with a thin
-Kotlin bridge. It is a text-only terminal UI: clock, date, battery meter, a
-selectable list of favourite apps, and an alphabetical app list. No icons, no
-wallpaper on the home screen, no widgets.
+Kotlin bridge. It is a terminal-style UI: clock, date, battery bar, a pad-driven
+list of favourite apps, and a searchable alphabetical app list. No app icons, no
+wallpaper behind the UI, no widgets. Small Lucide pictograms are used only on the
+control keys.
 
 - Package: `dev.ssrinivas.minimal_home` (kept from the first build; the label is
   **srj terminal phone**)
 - Local project: `~/Work/minimal_home`
-- Repo: `github.com/suraj-srinivas/srj-terminal-phone` (private)
-- **Currently installed and set as the default home app**: `main`
-  (commit `782fa0e` or later)
+- Repo: `github.com/suraj-srinivas/srj-terminal-phone` (private, **`main` only**)
+- **Installed and set as the default home app**: HEAD of `main`
 
-## 2. Versions
+## 2. Versions / history
 
-- **`main`** — the shipping build: terminal UI, five presets, pad navigation,
+- **`main`** — the only shipping line: terminal UI, six presets, pad navigation,
   inline search, generated lock wallpaper.
-- **tag `v1.0-standard`** — the first build (slate "minimalist phone" home with
-  a clock ring and touch/swipe navigation), kept for history only.
+- **tag `v1.0-standard`** — the first build (slate "minimalist phone" home with a
+  clock ring and touch/swipe navigation), kept for history only.
 - The `standard`, `variation-black`, `variation-terminal` and `variation-dpad`
-  branches were retired after this build shipped. Work on `main` (branch or fork
-  for experiments, but there is one shipping line now).
+  branches were retired after this build shipped. Fork for experiments; one
+  shipping branch keeps things sane.
 
 ## 3. Device + environment
 
@@ -43,21 +47,22 @@ wallpaper on the home screen, no widgets.
 | Android SDK / JDK | `~/Android/Sdk`, `~/.local/opt/jdk17` |
 
 Wireless debugging pairing expires: the pairing port is random each time it is
-opened. If the connection drops, re-pair with a fresh code and find the ports
-via `adb mdns services` (`_adb-tls-pairing._tcp` then `_adb-tls-connect._tcp`).
-`adb connect` to a stale port hangs/fails.
+opened. If the connection drops, re-pair with a fresh code and find the ports via
+`adb mdns services` (`_adb-tls-pairing._tcp` then `_adb-tls-connect._tcp`). A
+stale pairing port fails immediately.
 
 The device has **no secure lock** configured, so `KEYCODE_WAKEUP` usually returns
-straight to the launcher; a real keyguard screenshot needs `KEYCODE_POWER` →
-wait → `KEYCODE_WAKEUP`.
+straight to the launcher. On a real keyguard, use `KEYCODE_POWER` → wait →
+`KEYCODE_WAKEUP`.
 
 ## 4. Build, deploy, default home
 
 ```bash
 export JAVA_HOME=$HOME/.local/opt/jdk17 ANDROID_HOME=$HOME/Android/Sdk PATH=$HOME/.local/bin:$PATH
 cd ~/Work/minimal_home
+flutter pub get
 flutter analyze
-flutter test                       # fast; includes the offscreen preview test
+flutter test                        # fast; includes the offscreen preview test
 flutter build apk --release --target-platform android-arm64   # ~16-20 s
 adb -s 192.168.1.126:38343 install -r build/app/outputs/flutter-apk/app-release.apk
 adb -s 192.168.1.126:38343 shell am force-stop dev.ssrinivas.minimal_home
@@ -72,7 +77,7 @@ adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c 
 ```
 
 Revert to the previous launcher (minimalist phone, still installed):
-Settings → Apps → Choose default apps → Home app → *minimalist phone*
+**Settings → Apps → Choose default apps → Home app → minimalist phone**
 (`com.qqlabs.minimalistlauncher`).
 
 **Reinstalling keeps app data and the default-home assignment.** Do not change
@@ -81,65 +86,73 @@ the application id casually — it looks like a new app and resets both.
 ## 5. What the current build does (`main`)
 
 ### Screen 1 — favourites
-- Centred header: 24 h clock with seconds, date (`Tue 08 Dec 2026`), and a
-  label-free battery bar (cells only). A drawn lightning bolt appears while
-  charging; it is painted, because none of the bundled fonts have U+26A1.
-- 8 favourites (seeded; user-editable): Calendar, WhatsApp, Maps, Gmail,
-  Spotify, Gemini, Claude, CloudAI. Rows are **not tappable**.
-- Right-hand pad: `up` / `enter` / `down`, then a single `right` arrow.
-  `up`/`down` **auto-repeat while held** (first repeat after 350 ms, then every
-  110 ms); release stops it. Selection is inverse video; the preset prompt glyph
-  appears only on the selected row (space reserved so text doesn't shift).
-- Bottom: bordered `phone` and `camera` buttons (118×52 dp).
+
+- Centred header: 24 h clock with seconds (34 sp), short date (`Tue 08 Dec
+  2026`, 11.5 sp), and a **label-free battery bar** (cells only). While charging,
+  a painted lightning bolt appears in the preset accent. Polled every 5 s.
+- Seeded favourites (user-editable): Calendar, WhatsApp, Maps, Gmail, Spotify,
+  Gemini, Claude, CloudAI. 17 sp, 9 dp gaps (DOS: 7 dp at 1.05 scale), 20 dp left
+  margin. Rows are **not tappable**.
+- Selection: inverse video by default; **Solarized uses blue** and
+  **Ubuntu orange** (`selectionBg`/`selectionFg`). The preset prompt glyph
+  (`>`, `»`, `$`, `λ`) appears only on the selected row; an invisible copy
+  reserves its width so labels never shift.
+- Right-hand pad: 74×56 keycaps with Lucide 24 px icons — `up`, `enter`, `down`,
+  and a single `right` arrow. `up`/`down` fire immediately, auto-repeat while
+  held (350 ms delay, then 110 ms). `enter` and page arrows fire on release.
+  Haptics: selection click per initial step, light impact for enter/actions.
+- Bottom: icon keycaps **phone** and **camera** (118×52 dp). Missing dialer/camera
+  falls back to opening the apps page.
 - Long-press anywhere opens settings. Swipe gestures do nothing.
 
 ### Screen 2 — apps
-- Boxed inline search field (52 dp, preset prompt inside, live filter, `x`
-  clears, border brightens on focus). Keyboard overlays; the page does not
-  resize (`resizeToAvoidBottomInset: false`).
-- Alphabetical list with `[A]` section headers. Rows are **not tappable**;
-  the same pad moves an inverse-video cursor and `enter` launches. The list
-  auto-scrolls to keep the cursor visible.
-- Pad has `up` / `enter` / `down` (up/down auto-repeat while held), then a
-  single `left` arrow.
-- **Touch scrolling is allowed**, but the cursor follows it: while you drag (and
-  when the scroll ends) the selection snaps to the row nearest the vertical
-  centre of the viewport, so it can never scroll off-screen. Pad-triggered
-  `ensureVisible` sets `_suspendSync` so it does not fight this.
-- Bottom-right `cfg` button (88×52 dp) opens settings.
+
+- Boxed inline search (52 dp, preset prompt inside, 15 sp, live filter, `x`
+  clears, border brightens on focus). The keyboard overlays; the page does not
+  resize (`resizeToAvoidBottomInset: false`). Filtering jumps the list to the top
+  and suppresses scroll-sync for 300 ms so the cursor cannot be left off-screen.
+- Alphabetical list, `[A]` headers (10 sp), rows 15 sp with 1 dp vertical padding.
+  Rows are **not tappable**; the pad moves the inverse cursor and `enter`
+  launches. `up`/`down` auto-repeat as above.
+- Pad has `up`, `enter`, `down`, then a single `left` arrow.
+- Touch scrolling is allowed but the cursor follows it: during a drag and at
+  scroll end the selection snaps to the row nearest the viewport centre, so it can
+  never scroll away. Pad-driven `ensureVisible` suspends that sync.
+- Bottom-right settings icon keycap (88×52 dp) opens the settings sheet.
 - Page state (query, cursor, scroll) survives switching screens
   (`AutomaticKeepAliveClientMixin`).
 
 ### Shared
+
 - PageView swipes are disabled (`NeverScrollableScrollPhysics`); only the
-  left/right arrow buttons switch pages.
-- Status bar is hidden (`SystemUiMode.manual`, overlays `[bottom]`); navbar kept.
+  left/right arrows switch pages.
+- Status bar is hidden (`SystemUiMode.manual`, overlays `[bottom]`) and re-hidden
+  on resume; the navigation bar stays.
 - The lock screen cannot be restyled by a launcher. Settings → *lock screen
-  wallpaper* renders the preset background (+ scanlines on phosphor presets)
-  and applies it to `FLAG_SYSTEM`/`FLAG_LOCK`. One UI keeps its own clock.
-- Themes/presets (persisted): see §8.
+  wallpaper* renders the preset background (+ scanlines on phosphor presets, no
+  text) and applies it to `FLAG_SYSTEM`/`FLAG_LOCK`. One UI keeps its own clock.
+- Presets: see §8.
 
 ## 6. Code map
 
-Everything UI is `lib/main.dart` (~1.95k lines, one file):
+All UI is `lib/main.dart` (~1.95k lines, one file):
 
 | Symbol | Role |
 |---|---|
-| `TerminalStyle` | A preset: id/label, bg/fg/muted/line/surface/accent, font family, prompt glyph, type `scale`, row `gap`, `crt` scanlines flag. `TerminalStyle.all` drives the picker; `byId` aliases legacy `vt220` → `dos` |
-| `Palette` | Light "paper" colours or the active `TerminalStyle`; `scaled()` applies the style's type scale |
-| `MinimalApp` / `_MinimalAppState` | `MaterialApp`; loads `light` + `terminal_style`, applies theme font, wraps the app in `_Scanlines` for CRT presets |
-| `Launcher` / `_LauncherState` | Owns app list, favourites, page index, home cursor, settings/preset callbacks. No per-second state |
-| `_TerminalHeader` | **Stateful and self-contained**: 1 s clock + 5 s battery poll, stops both on pause and restarts on resume |
-| `_HomePage` | Header + favourites + pad + phone/camera |
-| `_TerminalHeader` | Clock / date / battery meter (drawn cells, not glyphs) |
-| `_FavoriteRow` | Inverse-video row; prompt only when selected |
-| `_NavPad` / `_PadButton` | 74×56 keycaps; Lucide line icons (assets/icons) tinted per preset |
-| `_KeySurface` | Shared keycap shell: double-line TUI frame on a 6% foreground wash, inverting to solid on press |
-| `_TerminalAction` | Icon keycap (phone/camera/settings) using `_KeySurface` and Lucide assets |
-| `_AppsPage` / `_AppsPageState` | Inline search + selectable app list + pad + cfg |
-| ~~`SearchSheet`~~ | Removed. If the dialer/camera package is missing the phone/camera keys now open the apps page |
-| `SettingsSheet`, `_Choice`, `_SheetRow` | Style picker (green/amber/dos/solarized/ubuntu/paper), lock wallpaper, favourites editor, home-app shortcut |
-| `FavoritesEditor` | Toggle favourites; still a normal tappable list |
+| `TerminalStyle` | A preset: id/label, bg/fg/muted/line/surface/accent, optional `selectionBg`/`selectionFg`, font family, prompt glyph, type `scale`, row `gap`, `crt`, `uppercase`. `TerminalStyle.all` drives the picker; `byId` aliases legacy `vt220` → `dos` |
+| `Palette` | Paper (light) colours or the active preset; resolves `accent`, `selectionBg/Fg`, applies `scaled()` and `label()` |
+| `MinimalApp` / `_MinimalAppState` | `MaterialApp`; loads `light` + `terminal_style`, applies the preset font, wraps the tree in `_Scanlines` for CRT presets |
+| `Launcher` / `_LauncherState` | App list, favourites, page index, home cursor, settings callbacks. **No per-second state** |
+| `_TerminalHeader` | Stateful, lifecycle-aware: owns the 1 s clock and 5 s battery poll; stops on pause, restarts on resume |
+| `_HomePage` | Header + favourites + `_NavPad` + phone/camera keycaps |
+| `_FavoriteRow` | Inverse row; prompt only when selected |
+| `_NavPad` / `_PadButton` | Five-button column (up/enter/down + optional left/right); repeat and release-to-act logic; Lucide icons |
+| `_KeySurface` | Shared keycap shell: double TUI frame, 6% foreground wash, inverts to solid on press |
+| `_TerminalAction` | Icon keycap (phone/camera/settings) using `_KeySurface`; 24 px Lucide asset tinted to the accent |
+| `_ActionGlyph` / `_padAssets` | Enum→asset mapping for the eight PNG masks |
+| `_AppsPage` / `_AppsPageState` | Inline search + selectable app list + pad + settings icon; scroll-sync and key map |
+| `SettingsSheet`, `_Choice`, `_SheetRow` | Fixed 3×2 style grid, lock wallpaper, favourites editor, home-app shortcut |
+| `FavoritesEditor` | Toggle favourites; a normal tappable list (settings context) |
 
 Kotlin: `android/app/src/main/kotlin/dev/ssrinivas/minimal_home/MainActivity.kt`
 — MethodChannel `dev.ssrinivas/minimal`:
@@ -150,10 +163,10 @@ Kotlin: `android/app/src/main/kotlin/dev/ssrinivas/minimal_home/MainActivity.kt`
 | `launch` | `package` | bool |
 | `batteryStatus` | – | `{level: 0–100, charging: bool}` |
 | `openHomeSettings` | – | bool |
-| `setTerminalWallpaper` | `bg` (int), `scanlines` (bool) | bool; renders a 1080×2340 bitmap and sets system+lock wallpaper |
+| `setTerminalWallpaper` | `bg` (int), `scanlines` (bool) | bool; renders 1080×2340 and sets system+lock wallpaper |
 
-Manifest: `SET_WALLPAPER`, `MAIN/LAUNCHER/HOME/DEFAULT` intent filter, `<queries>`
-for launcher activities (no `QUERY_ALL_PACKAGES`).
+Manifest: `SET_WALLPAPER`, `MAIN/LAUNCHER/HOME/DEFAULT`, `<queries>` for launcher
+activities (no `QUERY_ALL_PACKAGES`), `android:allowBackup="false"` (see gotchas).
 
 ## 7. Data / preferences
 
@@ -172,93 +185,83 @@ for launcher activities (no `QUERY_ALL_PACKAGES`).
 Seeded favourites: `com.google.android.calendar`, `com.whatsapp`,
 `com.google.android.apps.maps`, `com.google.android.gm`, `com.spotify.music`,
 `com.google.android.apps.bard`, `com.anthropic.claude`,
-`xyz.chatboxapp.chatbox` (displayed as CloudAI). The device may currently have
-extra entries (e.g. Messages) from the user editing them — that is data, not code.
+`xyz.chatboxapp.chatbox` (displayed as CloudAI). The device currently has extra
+entries (Messages, Settings) from the user editing them — data, not code.
 
 ## 8. Design system
 
-Presets (each has its own font / prompt / accent):
+| id | bg / fg | font | prompt | selection | notes |
+|---|---|---|---|---|---|
+| `green` | `#000` / `#33FF33` | JetBrains Mono | `>` | inverse | CRT scanlines |
+| `amber` | `#000` / `#FFB000` | IBM Plex Mono | `»` | inverse | CRT scanlines |
+| `dos` | `#080808` / `#E8E8E8` | VT323 | `>` | inverse | 1.05 scale, 7 dp gap, uppercase, scanlines |
+| `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` | blue `#268BD2` + base03 | blue accent |
+| `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | orange `#E95420` + aubergine | orange accent |
+| `paper` | `#F4F2ED` / `#121211` | JetBrains Mono | — | inverse | light mode |
 
-| id | bg / fg | font | prompt | notes |
-|---|---|---|---|---|
-| `green` | `#000` / `#33FF33` | JetBrains Mono | `>` | CRT scanlines |
-| `amber` | `#000` / `#FFB000` | IBM Plex Mono | `»` | CRT scanlines |
-| `dos` | `#080808` / `#E8E8E8` | VT323 | `>` | scale 1.15, row gap 9, uppercase listing, scanlines |
-| `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` | blue accent `#268BD2` |
-| `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | orange accent `#E95420` |
-| `paper` | `#F4F2ED` / `#121211` | JetBrains Mono | — | light mode |
+Typography: clock 34 sp; date/battery 11.5 sp; favourites 17 sp, 9 dp gaps (DOS
+7 dp at 1.05); apps 15 sp, 1 dp vertical padding; headers 10 sp; 20 dp side
+padding.
 
-Other rules: 20 dp side padding; favourite gap 14 dp (10 for `dos`); selection is
-always inverse video; headers and labels are lowercase mono; the prompt glyph
-belongs to the preset, not the screen.
+Icons: **Lucide** (ISC) PNG masks in `assets/icons/`, rasterised at 96 px and
+tinted with `ColorFilter.mode(..., BlendMode.srcIn)`; see
+`assets/icons/NOTICE.md`. Sizes: 24 px on keycaps. Do not hand-draw new glyphs;
+add an asset from the same set so the 2 px line weight stays consistent.
 
-Icons are from **Lucide** (ISC, see `assets/icons/NOTICE.md`), rasterised at 96 px
-and tinted with `BlendMode.srcIn`. They replace hand-drawn glyphs and all use the
-same 2 px line weight. Arrow keys drive selection, so list rows can stay dense:
-apps rows are 15 sp with 1 dp vertical padding.
+Keycaps: 74×56 for the pad, 118×52 for phone/camera, 88×52 for settings. Shell =
+1 dp outer frame in `muted`, 1 dp inner frame in `line`, 6% foreground wash;
+pressed = solid `fg` with `bg` content. Enter and page arrows fire on release;
+up/down fire on press and repeat. Every key claims `onLongPress` so the page's
+long-press-to-settings cannot fire mid-press. Haptics are in `_begin`/`_end`.
 
-Buttons (pad and actions) use `_KeySurface`: a 1 dp outer frame in `muted`, a 1 dp
-inner frame in `line`, and a 6% foreground wash (`surface` is too close to the
-background). Arrows are drawn in the preset accent; labels use `fg`. Pressing
-inverts the whole key to solid `fg` with `bg` content. Hold-to-repeat and the
-pressed visual both use raw pointer events, and every key claims `onLongPress`
-so the page's long-press-to-settings cannot fire while pressing a key.
+Paper mode uses `Palette.accent` (dark) — never use `style.accent` directly, or
+white icons vanish on cream.
 
-Fonts are bundled under `assets/fonts/` with JetBrains Mono's OFL, VT323's OFL,
-IBM Plex Mono's OFL and Ubuntu Mono's UFL. Do not add a preset without its
-licence file.
+Fonts (bundled, licensed): JetBrains Mono OFL, VT323 OFL, IBM Plex Mono OFL,
+Ubuntu Mono UFL. Add new presets only with a licence.
 
 ## 9. Hard-won gotchas
 
 1. **`Scrollable.ensureVisible` walks every scrollable ancestor**, including the
-   horizontal `PageView`, and applies its `alignment` to all of them. Using it
-   with `alignment: 0.4` made the whole screen twitch sideways on every up/down
-   and snap back. Fix: `Scrollable.maybeOf(context)?.position.ensureVisible(...)`
-   so only the list scrolls.
-2. **Flutter sends Dart ints to Kotlin as `Long`.** `call.argument<Int>("bg")`
-   throws `ClassCastException: Long cannot be cast to Integer`. Read
-   `(call.argument<Any>(key) as? Number)?.toInt()`.
-3. **`PageView` disposes off-screen pages.** Without
-   `AutomaticKeepAliveClientMixin`, the apps page loses its search query and
-   cursor each time you leave it.
-4. **Taps on Flutter `GestureDetector`s work fine** — when a "button doesn't
-   respond", check your coordinates first. Screenshots are 1080×2340 but visual
-   estimates of button positions were repeatedly ~100 px off. Measure borders
-   programmatically (see §10) before tapping.
-5. **`adb shell input tap` pacing**: taps closer than ~0.8 s apart get dropped or
-   coalesced by the input stack (18 taps at 0.5 s moved the cursor only ~10
-   steps). Use 0.8–1 s when scripting sequences.
-6. **Pad positions differ per screen**: the apps page pad sits higher because the
-   search field is shorter than the clock header. Re-measure after layout
-   changes.
-7. **`resizeToAvoidBottomInset: false`** on the launcher `Scaffold` is
-   deliberate: the keyboard must overlay, not reflow, the list.
+   horizontal `PageView`. With `alignment: 0.4` it twitched the page sideways on
+   every cursor move. Use `Scrollable.maybeOf(context)?.position.ensureVisible`.
+2. **Flutter sends Dart ints to Kotlin as `Long`.** `call.argument<Int>` throws
+   `ClassCastException`. Read `(call.argument<Any>(key) as? Number)?.toInt()`.
+3. **`PageView` disposes off-screen pages.** `AutomaticKeepAliveClientMixin` is
+   required or the apps page loses query/cursor/scroll.
+4. **Measure coordinates; don't eyeball.** Screenshots are 1080×2340 but visual
+   estimates were repeatedly ~100 px off. Scan borders (see §10) before tapping.
+5. **`adb shell input tap` pacing**: sub-0.8 s sequences drop/coalesce events.
+   Use 0.8–1 s between scripted taps.
+6. **Pad positions differ per screen** (the apps page pad sits higher: shorter
+   header). Re-measure after typography/layout changes.
+7. **`resizeToAvoidBottomInset: false`** is deliberate — the keyboard must
+   overlay, not reflow, the list.
 8. **A launcher cannot replace One UI's keyguard.** Only the wallpaper is
-   reachable; the clock/notifications stay Samsung's.
-9. **No app icons anywhere.** The bridge only returns labels; duplicate labels
-   (Google + Samsung Messages) are collapsed by label, tie-break by package.
-10. **`android/gradle/wrapper/gradle-wrapper.jar`, `gradlew`, `gradlew.bat` are
-    force-added** (Flutter's `android/.gitignore` excludes them) so fresh clones
-    can build. `local.properties`, `build/`, `.dart_tool/` stay ignored.
-11. Home button/gesture works because the app is the default HOME activity; if
-    the default is reset, Home goes to the previous launcher. The minimalist
-    phone app shows its own "set as default" screen when it loses the role —
-    that is not our bug.
-12. Be careful when scripting taps on a real phone: an app *does* launch if you
-    hit a pad `enter` by accident (we once opened a banking app during testing).
-    Also, the wireless-charging full-screen animation can appear on wake; force
-    the launcher to the front and screenshot before tapping coordinates.
+   reachable; clock/notifications stay Samsung's.
+9. **No app icons anywhere.** The bridge returns labels only; duplicate labels
+   (Google + Samsung Messages) collapse by label, tie-break by package.
+10. **Gradle wrapper files are force-added** (`gradle-wrapper.jar`, `gradlew`,
+    `gradlew.bat`) because Flutter's `android/.gitignore` excludes them. Keep
+    `local.properties`, `build/`, `.dart_tool/` ignored.
+11. Home works because the app is the default HOME activity. If the default is
+    reset, Home goes to the previous launcher. Minimalist phone's own "set as
+    default" screen is not our bug.
+12. Be careful scripting taps: a pad `enter` launches the selected app (we once
+    opened a banking app). The wireless-charging animation can appear on wake;
+    bring the launcher to front and screenshot before tapping.
 13. **`BatteryManager.isCharging()` lies on this One UI build** (returns false
-    while `dumpsys battery` reports charging). Read the sticky
-    `ACTION_BATTERY_CHANGED` broadcast's `EXTRA_STATUS` instead. Battery is
-    polled every 5 s, so simulated state changes take up to 5 s to show.
-14. **`android:allowBackup` is deliberately false.** With it on, Android Auto
-    Backup restored stale SharedPreferences on every reinstall, reverting the
-    selected preset and favourites. Do not re-enable it.
+    while charging). Read sticky `ACTION_BATTERY_CHANGED` → `EXTRA_STATUS`.
+    Poll is 5 s, so simulated changes take up to 5 s to show.
+14. **`android:allowBackup` is deliberately false.** With it on, Auto Backup
+    restored stale prefs on every reinstall, reverting preset/favourites.
 15. **Always `adb shell dumpsys battery reset` after faking battery state.**
-    `dumpsys battery set ac/status/unplug` persists; we once left the phone
-    reporting "discharging" on a real wireless charger. `reset` restores the real
-    fuel gauge immediately (verify `Wireless powered: true` / `status: 2`).
+    `set ac/status/unplug` persists; we once left the phone reporting
+    "discharging" on a real wireless charger.
+16. **The style picker is a fixed 3×2 grid, not a `Wrap`.** With `Wrap`, DOS's
+    wider VT323 labels reflowed it to 4+2 and shifted every chip. Keep the grid.
+17. **Paper mode accent**: use `Palette.accent`, not `style.accent` (white-on-cream
+    bug). Selection colours come from `Palette.selectionBg/Fg`.
 
 ## 10. Verifying without eyes on the screen
 
@@ -270,8 +273,7 @@ adb -s $D shell cmd package resolve-activity --brief -a android.intent.action.MA
 adb -s $D shell dumpsys wallpaper | grep -A4 mLastLockWallpaper
 ```
 
-Measure pad/button boxes in a screenshot (border colour `#4A2540` on the ubuntu
-palette is subtle, so use a low threshold):
+Measure keycap boxes before tapping (border colours are subtle, so threshold low):
 
 ```python
 # prints horizontal border lines in the right-hand pad column
@@ -287,54 +289,39 @@ for y in range(400, 2200):
     if best > 150: print(y)
 ```
 
-`flutter test` also contains `test/preview_test.dart`, which renders the UI
-offscreen at 360×780 and writes PNGs to `/tmp/opencode/previews/`. It needs
-`tester.runAsync` for font loading and `toImage`, and currently hardcodes the
-host font paths under `/home/ssrinivas/development/flutter/...` — fix that if the
-machine changes.
+`flutter test` includes `test/preview_test.dart`, which renders the UI offscreen
+at 360×780 and writes PNGs to `/tmp/opencode/previews/`. It needs `tester.runAsync`
+for font loading and `toImage`, and hardcodes host font paths under
+`/home/ssrinivas/development/flutter/...` — fix if the machine changes.
 
 ## 11. Resource rules (keep it lean)
 
-The launcher is always-on home; these rules exist to keep it cheap:
-
-- The clock ticker lives **inside `_TerminalHeader`**, not `Launcher`. Only the
-  header rebuilds each second; the app list and page tree do not. Do not move
-  `_now`/battery back into the Launcher state.
-- The header stops its timer on `inactive`/`paused` and restarts on `resumed`
-  (it is a `WidgetsBindingObserver`). It also refreshes the battery on resume.
-- Battery is polled every 5 s, not per tick, and `setState` only when the level
-  or charging flag actually changed.
-- `getApps` is throttled: `_reload()` skips if the last successful load was under
-  15 s ago. Startup and a long-background resume still refresh. The list is only
-  `setState`-ed if packages/labels actually changed.
-- The style picker is a fixed 3×2 grid (not a `Wrap`), so chips do not reflow in
-  different preset fonts.
-- `SharedPreferences` writes happen only when favourites/seed/label overrides
-  actually changed (`_sameStrings`/`_sameApps`); label overrides are parsed once
-  into `_labelOverrides`.
-- Apps-page scroll sync is throttled to ~16 Hz; programmatic `ensureVisible` sets
-  `_suspendSync` and `_suppressSyncUntil`, so it cannot fight the pad or the
-  horizontal `PageView`.
-- Filtering jumps the list to the top (`_scroll.jumpTo(0)`), otherwise the cursor
-  can be left off-screen after a search.
-- The status bar is re-hidden on every resume (some OEM system UI re-shows it).
-- No per-frame allocations in painters; scanlines are a single `CustomPaint` over
-  the tree and only exist for CRT presets.
+- The clock ticker lives **inside `_TerminalHeader`**. Only the header rebuilds
+  per second; do not move `_now`/battery back into `Launcher`.
+- The header stops its timer on `inactive`/`paused`, restarts on `resumed`.
+- Battery poll is 5 s and only `setState`s when level or charging changed.
+- `getApps` is throttled to once per 15 s (startup and long resumes refresh); the
+  list is only `setState`-ed when packages/labels actually changed.
+- Prefs writes happen only on real favourites/seed/override changes; overrides are
+  parsed once into `_labelOverrides`.
+- Scroll-sync is throttled to ~16 Hz; programmatic reveals set `_suspendSync` and
+  `_suppressSyncUntil`.
+- Filtering jumps to the top (`_scroll.jumpTo(0)`) and suppresses sync for 300 ms.
+- Status bar is re-hidden on every resume.
+- Painters are const where possible; scanlines are one `CustomPaint` and only for
+  CRT presets.
 
 ## 12. Known rough edges / plausible next steps
 
-- No rename UI: `label_overrides` is seeded but not editable.
-- The favourites editor is still a tappable list (settings context), unlike the
-  two home screens.
+- No rename UI: `label_overrides` is seeded but not editable in-app.
+- Favourites editor is still a tappable list (settings context).
 - Search matches app labels only (no contacts/settings providers).
-- The legacy `SearchSheet` is dead code except as a dialer/camera fallback;
-  deleting it would simplify `_openSearch`.
-- The lock wallpaper is static and ignores the preset change until re-applied
-  from settings.
-- No tests for layout/gestures; `flutter analyze` + `flutter test` + device
-  screenshots are the current gate.
-- The `v1.0-standard` tag is the only surviving pre-pad build; the old branches
-  are gone from the remote.
+- Lock wallpaper is static; re-apply after changing preset.
+- App list can lag newly installed apps by up to the 15 s reload window.
+- No tests for layout/gestures; analyze + tests + device screenshots are the gate.
+- Icons are PNG masks (no `flutter_svg` dependency). Fine at 24 px; if you need
+  other sizes, re-render from Lucide SVGs at 96 px per size.
+- The `v1.0-standard` tag is the only pre-pad build; old branches are gone.
 
 ## 13. Full revert
 
@@ -343,4 +330,4 @@ adb shell cmd package set-home-activity com.qqlabs.minimalistlauncher/.ui.MainAc
 adb shell pm uninstall dev.ssrinivas.minimal_home   # also drops prefs + wallpapers
 ```
 
-The system wallpaper stays as generated; set another one from Settings if needed.
+The system wallpaper stays as generated; set another from Settings if needed.
