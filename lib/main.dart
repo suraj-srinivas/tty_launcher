@@ -64,20 +64,140 @@ Future<void> main() async {
   runApp(MinimalApp(prefs: prefs));
 }
 
-/// The two palettes. Everything is monochrome; the only choice is which end of
-/// the scale is the background.
+/// Terminal palettes. green/amber/vt220 are the three monochrome phosphors
+/// (P1/P3/P4 — the VT220 shipped all three); solarized is the modern 16-colour
+/// terminal scheme (base03 background, base1 text).
+class TerminalStyle {
+  const TerminalStyle({
+    required this.id,
+    required this.label,
+    required this.bg,
+    required this.fg,
+    required this.muted,
+    required this.line,
+    required this.surface,
+    required this.accent,
+    required this.font,
+    required this.prompt,
+    this.scale = 1.0,
+    this.crt = false,
+  });
+
+  final String id;
+  final String label;
+  final Color bg;
+  final Color fg;
+  final Color muted;
+  final Color line;
+  final Color surface;
+
+  /// Prompt glyph / highlight colour (Solarized blue, Ubuntu orange, …).
+  final Color accent;
+
+  /// Bundled typeface id (see pubspec `fonts`).
+  final String font;
+
+  /// Line prefix shown before each favourite and the app-list search row.
+  final String prompt;
+
+  /// Type scale, for fonts with different metrics (VT323 is narrow and small).
+  final double scale;
+
+  /// Draw faint CRT scanlines for the phosphor styles.
+  final bool crt;
+
+  static const green = TerminalStyle(
+    id: 'green',
+    label: 'green',
+    bg: Color(0xFF000000),
+    fg: Color(0xFF33FF33),
+    muted: Color(0xFF1FAF1F),
+    line: Color(0xFF1B4D1B),
+    surface: Color(0xFF050805),
+    accent: Color(0xFF33FF33),
+    font: 'JetBrainsMono',
+    prompt: '>',
+    crt: true,
+  );
+
+  static const amber = TerminalStyle(
+    id: 'amber',
+    label: 'amber',
+    bg: Color(0xFF000000),
+    fg: Color(0xFFFFB000),
+    muted: Color(0xFF9A6A00),
+    line: Color(0xFF4A3300),
+    surface: Color(0xFF0A0700),
+    accent: Color(0xFFFFB000),
+    font: 'IBMPlexMono',
+    prompt: '»',
+    crt: true,
+  );
+
+  static const vt220 = TerminalStyle(
+    id: 'vt220',
+    label: 'vt220',
+    bg: Color(0xFF080808),
+    fg: Color(0xFFE8E8E8),
+    muted: Color(0xFF8A8A8A),
+    line: Color(0xFF2A2A2A),
+    surface: Color(0xFF050505),
+    accent: Color(0xFFE8E8E8),
+    font: 'VT323',
+    prompt: '\$',
+    scale: 1.3,
+  );
+
+  static const solarized = TerminalStyle(
+    id: 'solarized',
+    label: 'solarized',
+    bg: Color(0xFF002B36),
+    fg: Color(0xFF93A1A1),
+    muted: Color(0xFF586E75),
+    line: Color(0xFF073642),
+    surface: Color(0xFF002028),
+    accent: Color(0xFF268BD2),
+    font: 'JetBrainsMono',
+    prompt: 'λ',
+  );
+
+  static const ubuntu = TerminalStyle(
+    id: 'ubuntu',
+    label: 'ubuntu',
+    bg: Color(0xFF300A24),
+    fg: Color(0xFFEEEEEC),
+    muted: Color(0xFFAF9DA8),
+    line: Color(0xFF4A2540),
+    surface: Color(0xFF24081B),
+    accent: Color(0xFFE95420),
+    font: 'UbuntuMono',
+    prompt: '\$',
+  );
+
+  static const all = [green, amber, vt220, solarized, ubuntu];
+
+  static TerminalStyle byId(String? id) {
+    for (final style in all) {
+      if (style.id == id) return style;
+    }
+    return green;
+  }
+}
+
 class Palette {
-  const Palette({required this.light});
+  const Palette({required this.light, this.style = TerminalStyle.green});
 
   final bool light;
+  final TerminalStyle style;
 
-  // variation-terminal: phosphor green on true black. Secondary text is a dim
-  // green rather than grey so the whole screen stays on one phosphor.
-  Color get bg => light ? const Color(0xFFF4F2ED) : const Color(0xFF000000);
-  Color get fg => light ? const Color(0xFF121211) : const Color(0xFF33FF33);
-  Color get muted => light ? const Color(0xFF8C877D) : const Color(0xFF1FAF1F);
-  Color get line => light ? const Color(0xFFDCD7CD) : const Color(0xFF1B4D1B);
-  Color get surface => light ? const Color(0xFFFBFAF7) : const Color(0xFF050805);
+  Color get bg => light ? const Color(0xFFF4F2ED) : style.bg;
+  Color get fg => light ? const Color(0xFF121211) : style.fg;
+  Color get muted => light ? const Color(0xFF8C877D) : style.muted;
+  Color get line => light ? const Color(0xFFDCD7CD) : style.line;
+  Color get surface => light ? const Color(0xFFFBFAF7) : style.surface;
+
+  /// Type size for the active style's font metrics.
+  double scaled(double size) => light ? size : size * style.scale;
 }
 
 class MinimalApp extends StatefulWidget {
@@ -91,64 +211,95 @@ class MinimalApp extends StatefulWidget {
 
 class _MinimalAppState extends State<MinimalApp> {
   late bool _light;
-  late Palette _palette;
+  late TerminalStyle _style;
+
+  Palette get _palette => Palette(light: _light, style: _style);
 
   @override
   void initState() {
     super.initState();
     _light = widget.prefs.getBool('light') ?? false;
-    _palette = Palette(light: _light);
+    _style = TerminalStyle.byId(widget.prefs.getString('terminal_style'));
   }
 
-  void _setLight(bool value) {
-    if (value == _light) return;
-    widget.prefs.setBool('light', value);
+  void _selectStyle(String id) {
+    final paper = id == 'paper';
+    final style = paper ? _style : TerminalStyle.byId(id);
+    widget.prefs.setBool('light', paper);
+    widget.prefs.setString('terminal_style', style.id);
     setState(() {
-      _light = value;
-      _palette = Palette(light: value);
+      _light = paper;
+      _style = style;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final brightness = _light ? Brightness.light : Brightness.dark;
+    final palette = _palette;
     return MaterialApp(
       title: 'srj terminal phone',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
         brightness: brightness,
-        scaffoldBackgroundColor: _palette.bg,
+        scaffoldBackgroundColor: palette.bg,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: _palette.fg,
+          seedColor: palette.fg,
           brightness: brightness,
-          surface: _palette.surface,
+          surface: palette.surface,
         ),
-        fontFamily: 'JetBrainsMono',
+        fontFamily: _light ? 'JetBrainsMono' : _style.font,
         splashFactory: NoSplash.splashFactory,
         highlightColor: Colors.transparent,
         textSelectionTheme: TextSelectionThemeData(
-          cursorColor: _palette.fg,
-          selectionColor: _palette.fg.withValues(alpha: 0.20),
-          selectionHandleColor: _palette.fg,
+          cursorColor: palette.fg,
+          selectionColor: palette.fg.withValues(alpha: 0.20),
+          selectionHandleColor: palette.fg,
         ),
       ),
       builder: (context, child) {
         final media = MediaQuery.of(context);
-        return MediaQuery(
+        final content = MediaQuery(
           data: media.copyWith(
             textScaler: media.textScaler.clamp(maxScaleFactor: 1.25),
           ),
           child: child ?? const SizedBox.shrink(),
         );
+        if (_light || !_style.crt) return content;
+        return Stack(
+          children: [
+            content,
+            const Positioned.fill(
+              child: IgnorePointer(child: CustomPaint(painter: _Scanlines())),
+            ),
+          ],
+        );
       },
       home: Launcher(
-        palette: _palette,
+        palette: palette,
         prefs: widget.prefs,
-        onThemeChanged: _setLight,
+        styleId: _light ? 'paper' : _style.id,
+        onStyleSelected: _selectStyle,
       ),
     );
   }
+}
+
+/// Faint horizontal scanlines, only used by the phosphor styles.
+class _Scanlines extends CustomPainter {
+  const _Scanlines();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = const Color(0x18000000);
+    for (double y = 0; y < size.height; y += 3) {
+      canvas.drawRect(Rect.fromLTWH(0, y, size.width, 1), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class AppEntry {
@@ -163,12 +314,14 @@ class Launcher extends StatefulWidget {
     super.key,
     required this.palette,
     required this.prefs,
-    required this.onThemeChanged,
+    required this.styleId,
+    required this.onStyleSelected,
   });
 
   final Palette palette;
   final SharedPreferences prefs;
-  final ValueChanged<bool> onThemeChanged;
+  final String styleId;
+  final ValueChanged<String> onStyleSelected;
 
   @override
   State<Launcher> createState() => _LauncherState();
@@ -409,13 +562,27 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
       ),
       builder: (context) => SettingsSheet(
         palette: p,
-        light: widget.prefs.getBool('light') ?? false,
+        styleId: widget.styleId,
         favorites: _favorites,
         onEditFavorites: _editFavorites,
-        onThemeChanged: widget.onThemeChanged,
+        onStyleSelected: widget.onStyleSelected,
+        onSetWallpaper: _setTerminalWallpaper,
         onOpenHomeSettings: () => _channel.invokeMethod<bool>('openHomeSettings'),
       ),
     );
+  }
+
+  Future<void> _setTerminalWallpaper() async {
+    try {
+      await _channel.invokeMethod<bool>('setTerminalWallpaper', {
+        'bg': p.bg.toARGB32(),
+        'fg': p.fg.toARGB32(),
+        'muted': p.muted.toARGB32(),
+        'accent': p.style.accent.toARGB32(),
+      });
+    } on PlatformException {
+      // Nothing sensible to show; the system wallpaper simply stays as it was.
+    }
   }
 
   Future<void> _editFavorites() async {
@@ -590,10 +757,10 @@ class _HomePage extends StatelessWidget {
                               child: Row(
                                 children: [
                                   Text(
-                                    '> ',
+                                    '${palette.style.prompt} ',
                                     style: TextStyle(
-                                      color: palette.muted,
-                                      fontSize: 19,
+                                      color: palette.style.accent,
+                                      fontSize: palette.scaled(19),
                                       height: 1.2,
                                     ),
                                   ),
@@ -602,7 +769,7 @@ class _HomePage extends StatelessWidget {
                                       favorites[i].label,
                                       style: TextStyle(
                                         color: palette.fg,
-                                        fontSize: 19,
+                                        fontSize: palette.scaled(19),
                                         height: 1.2,
                                       ),
                                     ),
@@ -665,7 +832,7 @@ class _TerminalHeader extends StatelessWidget {
           time,
           style: TextStyle(
             color: palette.fg,
-            fontSize: 36,
+            fontSize: palette.scaled(36),
             fontWeight: FontWeight.w400,
             letterSpacing: 0,
             height: 1.0,
@@ -676,7 +843,7 @@ class _TerminalHeader extends StatelessWidget {
           date,
           style: TextStyle(
             color: palette.muted,
-            fontSize: 12.5,
+            fontSize: palette.scaled(12.5),
             height: 1.2,
           ),
         ),
@@ -688,7 +855,7 @@ class _TerminalHeader extends StatelessWidget {
               'bat [',
               style: TextStyle(
                 color: palette.muted,
-                fontSize: 12.5,
+                fontSize: palette.scaled(12.5),
                 height: 1.2,
               ),
             ),
@@ -705,7 +872,7 @@ class _TerminalHeader extends StatelessWidget {
               '] $level%',
               style: TextStyle(
                 color: palette.muted,
-                fontSize: 12.5,
+                fontSize: palette.scaled(12.5),
                 height: 1.2,
               ),
             ),
@@ -747,7 +914,7 @@ class _TerminalActionState extends State<_TerminalAction> {
           widget.label,
           style: TextStyle(
             color: _pressed ? widget.palette.fg : widget.palette.muted,
-            fontSize: 13,
+            fontSize: widget.palette.scaled(13),
             height: 1.2,
           ),
         ),
@@ -831,10 +998,10 @@ class _AppsPage extends StatelessWidget {
                   child: Row(
                     children: [
                       Text(
-                        '\$ search',
+                        '${palette.style.prompt} search',
                         style: TextStyle(
                           color: palette.muted,
-                          fontSize: 13,
+                          fontSize: palette.scaled(13),
                           height: 1.2,
                         ),
                       ),
@@ -866,7 +1033,7 @@ class _AppsPage extends StatelessWidget {
                                     '[${app.label[0].toUpperCase()}]',
                                     style: TextStyle(
                                       color: palette.muted,
-                                      fontSize: 11,
+                                      fontSize: palette.scaled(11),
                                       letterSpacing: 1,
                                       height: 1.2,
                                     ),
@@ -882,7 +1049,7 @@ class _AppsPage extends StatelessWidget {
                                     app.label,
                                     style: TextStyle(
                                       color: palette.fg,
-                                      fontSize: 17,
+                                      fontSize: palette.scaled(17),
                                       height: 1.2,
                                     ),
                                   ),
@@ -963,7 +1130,7 @@ class _SearchSheetState extends State<SearchSheet> {
                     'grep ',
                     style: TextStyle(
                       color: p.muted,
-                      fontSize: 20,
+                      fontSize: p.scaled(20),
                       height: 1.2,
                     ),
                   ),
@@ -974,7 +1141,7 @@ class _SearchSheetState extends State<SearchSheet> {
                       cursorWidth: 1.5,
                       style: TextStyle(
                         color: p.fg,
-                        fontSize: 20,
+                        fontSize: p.scaled(20),
                         height: 1.2,
                       ),
                       decoration: InputDecoration(
@@ -983,7 +1150,7 @@ class _SearchSheetState extends State<SearchSheet> {
                         hintText: 'app',
                         hintStyle: TextStyle(
                           color: p.muted,
-                          fontSize: 20,
+                          fontSize: p.scaled(20),
                           height: 1.2,
                         ),
                       ),
@@ -1005,7 +1172,7 @@ class _SearchSheetState extends State<SearchSheet> {
                         'esc',
                         style: TextStyle(
                           color: p.muted,
-                          fontSize: 13,
+                          fontSize: p.scaled(13),
                           height: 1.2,
                         ),
                       ),
@@ -1031,7 +1198,7 @@ class _SearchSheetState extends State<SearchSheet> {
                           app.label,
                           style: TextStyle(
                             color: p.fg,
-                            fontSize: 17,
+                            fontSize: p.scaled(17),
                             height: 1.2,
                           ),
                         ),
@@ -1052,18 +1219,20 @@ class SettingsSheet extends StatefulWidget {
   const SettingsSheet({
     super.key,
     required this.palette,
-    required this.light,
+    required this.styleId,
     required this.favorites,
     required this.onEditFavorites,
-    required this.onThemeChanged,
+    required this.onStyleSelected,
+    required this.onSetWallpaper,
     required this.onOpenHomeSettings,
   });
 
   final Palette palette;
-  final bool light;
+  final String styleId;
   final List<String> favorites;
   final Future<void> Function() onEditFavorites;
-  final ValueChanged<bool> onThemeChanged;
+  final ValueChanged<String> onStyleSelected;
+  final Future<void> Function() onSetWallpaper;
   final Future<Object?> Function() onOpenHomeSettings;
 
   @override
@@ -1093,7 +1262,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
             ),
             const SizedBox(height: 26),
             Text(
-              'display',
+              'style',
               style: TextStyle(
                 color: p.muted,
                 fontSize: 11,
@@ -1102,30 +1271,41 @@ class _SettingsSheetState extends State<SettingsSheet> {
               ),
             ),
             const SizedBox(height: 12),
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                _Choice(
-                  label: 'black',
-                  selected: !widget.light,
-                  palette: p,
-                  onTap: () {
-                    widget.onThemeChanged(false);
-                    Navigator.of(context).pop();
-                  },
-                ),
-                const SizedBox(width: 10),
+                for (final style in TerminalStyle.all)
+                  _Choice(
+                    label: style.label,
+                    selected: widget.styleId == style.id,
+                    palette: p,
+                    onTap: () {
+                      widget.onStyleSelected(style.id);
+                      Navigator.of(context).pop();
+                    },
+                  ),
                 _Choice(
                   label: 'paper',
-                  selected: widget.light,
+                  selected: widget.styleId == 'paper',
                   palette: p,
                   onTap: () {
-                    widget.onThemeChanged(true);
+                    widget.onStyleSelected('paper');
                     Navigator.of(context).pop();
                   },
                 ),
               ],
             ),
             const SizedBox(height: 28),
+            _SheetRow(
+              palette: p,
+              label: 'lock screen wallpaper',
+              trailing: 'set ›',
+              onTap: () {
+                widget.onSetWallpaper();
+                Navigator.of(context).pop();
+              },
+            ),
             _SheetRow(
               palette: p,
               label: 'edit favourites',
@@ -1191,7 +1371,7 @@ class _Choice extends StatelessWidget {
           label,
           style: TextStyle(
             color: selected ? p.fg : p.muted,
-            fontSize: 13,
+            fontSize: p.scaled(13),
             letterSpacing: 0.4,
           ),
         ),
@@ -1290,7 +1470,7 @@ class _FavoritesEditorState extends State<FavoritesEditor> {
               alignment: Alignment.centerLeft,
               child: Text(
                 '[<]',
-                style: TextStyle(color: p.fg, fontSize: 15),
+                style: TextStyle(color: p.fg, fontSize: p.scaled(15)),
               ),
             ),
           ),
@@ -1331,7 +1511,7 @@ class _FavoritesEditorState extends State<FavoritesEditor> {
                       app.label,
                       style: TextStyle(
                         color: selected ? p.fg : p.muted,
-                        fontSize: 18,
+                        fontSize: p.scaled(18),
                         fontWeight: FontWeight.w300,
                       ),
                     ),

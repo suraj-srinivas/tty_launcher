@@ -19,10 +19,35 @@ bottom corners, and an alphabetical app list one swipe to the left.
 - **variation-black** (branch `variation-black`) — identical layout with a true
   black (`#000000`) background for OLED; the teal-tinted greys are neutralised
   to match.
-- **variation-terminal** (branch `variation-terminal`) — terminal styling:
-  bundled JetBrains Mono, phosphor green on black, a centred 24 h clock with
-  seconds + battery meter set 78 dp down from the top, `> app` favourites and
-  `[phone]`/`[camera]` chips.
+- **variation-terminal** (branch `variation-terminal`) — terminal styling with
+  five selectable presets (green, amber, vt220, solarized, ubuntu) plus paper.
+  Each preset has its own palette, bundled typeface, prompt glyph and accent;
+  the phosphor presets add faint CRT scanlines. Centred 24 h clock with seconds,
+  battery meter, `> app` favourites, `[phone]`/`[camera]` chips, and a matching
+  lock screen wallpaper.
+
+## Terminal presets (`variation-terminal`)
+
+| id | palette | typeface | prompt | notes |
+|---|---|---|---|---|
+| `green` | P1 phosphor `#33FF33` on `#000000` | JetBrains Mono | `>` | CRT scanlines |
+| `amber` | P3 amber `#FFB000` on `#000000` | IBM Plex Mono | `»` | CRT scanlines |
+| `vt220` | P4 page white `#E8E8E8` on `#080808` | VT323 | `$` | DEC bitmap look |
+| `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` | Solarized blue accent |
+| `ubuntu` | aubergine `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | Ubuntu orange accent |
+| `paper` | cream `#F4F2ED` / `#121211` | JetBrains Mono | `>` | light mode |
+
+The picker lives in long-press → **style**. Fonts are bundled under
+`assets/fonts/` with their OFL/UFL licences.
+
+### Lock screen
+
+A third-party launcher cannot replace One UI's keyguard clock or notifications.
+Long-press → **lock screen wallpaper** renders a matching static wallpaper
+(style background, CRT scanlines, `srj@s24:~$` prompt and cursor bar) and applies
+it to both home and lock via `WallpaperManager` (`SET_WALLPAPER`). That is as far
+as Android/Samsung lets an app go — for the clock itself you'd need Samsung
+Good Lock / LockStar.
 
 ## Device facts (these drive the layout)
 
@@ -83,6 +108,7 @@ The APK is signed with the debug key (fine for local use).
 | `favorites_seed` | int | `2` once the reference order has been seeded |
 | `label_overrides` | JSON string | display-name overrides, `package → label` |
 | `light` | bool | paper palette |
+| `terminal_style` | string | `green`, `amber`, `vt220`, `solarized`, `ubuntu` |
 
 `pm clear dev.ssrinivas.minimal_home` resets everything and re-seeds the reference
 favourites on next start.
