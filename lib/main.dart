@@ -564,12 +564,14 @@ class _HomePage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 34),
-              _TerminalHeader(
-                palette: palette,
-                time: time,
-                date: date,
-                battery: battery,
+              const SizedBox(height: 78),
+              Center(
+                child: _TerminalHeader(
+                  palette: palette,
+                  time: time,
+                  date: date,
+                  battery: battery,
+                ),
               ),
               Expanded(
                 child: Align(
@@ -657,7 +659,7 @@ class _TerminalHeader extends StatelessWidget {
     final level = battery.clamp(0, 100);
     final filled = (level / 10).round().clamp(0, 10);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Text(
           time,
@@ -680,6 +682,7 @@ class _TerminalHeader extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               'bat [',
