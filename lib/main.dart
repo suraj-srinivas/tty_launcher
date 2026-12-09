@@ -1864,11 +1864,12 @@ class _AppsPage extends StatefulWidget {
 
 class _AppsPageState extends State<_AppsPage>
     with AutomaticKeepAliveClientMixin {
-  /// With the IME up, the unlifted pad's down key bottom sits ~204 dp above the
-  /// bottom of the 780 dp canvas. Lift by whatever the keyboard covers beyond
-  /// that, plus a 14 dp gap, so up / enter / down stay above the keyboard.
-  /// 204 - 14 = 190.
-  static const double _keyboardClearance = 190;
+  /// With the IME up, the apps pad's down key bottom sits ~176 dp above the
+  /// bottom of the 780 dp canvas (56 dp key + 12 + 56 + 12 + 56 from the pad
+  /// top, with a 52 dp settings row below). Lift by whatever the keyboard
+  /// covers beyond that, plus a 14 dp gap, so up / enter / down stay above the
+  /// keyboard. 176 - 14 = 162.
+  static const double _keyboardClearance = 162;
   static const double _maxKeyboardLift = 180;
 
   final TextEditingController _controller = TextEditingController();
@@ -2238,6 +2239,8 @@ class _AppsPageState extends State<_AppsPage>
                         onEnter: () => _enter(apps),
                         onDown: () => _move(1, apps),
                         onLeft: widget.onLeft,
+                        gap: _homeKeyGap,
+                        pageGap: _homePageGap,
                         boxPageKey: true,
                         emphasizeEnter: true,
                       ),

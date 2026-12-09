@@ -144,9 +144,9 @@ the application id casually — it looks like a new app and resets both.
   Rows are **not tappable**; the pad moves the inverse cursor and `enter`
   launches. `up`/`down` auto-repeat as above.
 - Pad has `up`, `enter`, `down`, then a single boxed `left` arrow (74×56,
-  24 px icons, same keycap style as the home `right` key, 48 dp below `down`).
-  While the keyboard
-  is up the whole pad lifts by the inset beyond a 190 dp clearance (≈110 dp for
+  24 px icons, same keycap style as the home `right` key, 20 dp below `down`).
+  The pad keeps a 48 dp bottom spacer before the settings key. While the keyboard
+  is up the whole pad lifts by the inset beyond a 162 dp clearance (≈138 dp for
   the S24's ~300 dp keyboard), so `up`, `enter` and `down` stay fully visible and
   tappable. The lift drops back to zero when the keyboard hides.
 - Touch scrolling is allowed but the cursor follows it: during a drag and at
@@ -251,7 +251,8 @@ stays consistent.
 Keycaps: 62×60 on home, 74×56 on apps, 150×60 for phone/camera, 88×52 for the
 apps settings key. Shell = 1 px frame in `muted` (or `accent` for enter), 8 dp
 radius, 6% foreground wash; pressed = 14% wash. The home page key is boxed and
-20 dp below `down`; the apps back key is boxed 48 dp below `down`. Enter
+20 dp below `down`; the apps back key is boxed and 20 dp below `down` (with a
+48 dp bottom spacer). Enter
 and page keys fire on release; up/down fire on press and repeat. Every key
 claims `onLongPress` so the page's long-press-to-settings cannot fire mid-press.
 Haptics are in `_begin`/`_end`.
