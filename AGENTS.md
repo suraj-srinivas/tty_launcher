@@ -144,9 +144,9 @@ the application id casually — it looks like a new app and resets both.
   Rows are **not tappable**; the pad moves the inverse cursor and `enter`
   launches. `up`/`down` auto-repeat as above.
 - Pad has `up`, `enter`, `down`, then a single `left` arrow. While the keyboard
-  is up the whole pad lifts 48 dp: the 3-button navigation bar is hidden, which
-  otherwise shrinks SafeArea and pulls the bottom-anchored pad into the keyboard.
-  This keeps `enter` fully visible and tappable while typing.
+  is up the whole pad lifts by the inset beyond a 190 dp clearance (≈110 dp for
+  the S24's ~300 dp keyboard), so `up`, `enter` and `down` stay fully visible and
+  tappable. The lift drops back to zero when the keyboard hides.
 - Touch scrolling is allowed but the cursor follows it: during a drag and at
   scroll end the selection snaps to the row nearest the viewport centre, so it can
   never scroll away. Pad-driven `ensureVisible` suspends that sync.

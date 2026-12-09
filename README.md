@@ -32,8 +32,8 @@ app list. Control keys carry minimal [Lucide](https://lucide.dev) line icons.
   the same pad (single `left` arrow to go back). The whole search box focuses the
   field; the `x` has a 44 dp target, and tapping outside the box dismisses the
   keyboard. Typing filters live; dragging the list carries the cursor with it so
-  it never leaves the screen. While the keyboard is up the pad lifts so `enter`
-  stays tappable. Leaving the screen clears the search.
+  it never leaves the screen. While the keyboard is up the pad lifts so `up`,
+  `enter` and `down` stay tappable. Leaving the screen clears the search.
 - **Bottom keys** — phone, camera and settings are icon keycaps, not text. A
   missing dialer/camera opens the apps screen instead.
 - **Settings** (long-press anywhere) — preset picker, lock-screen wallpaper,

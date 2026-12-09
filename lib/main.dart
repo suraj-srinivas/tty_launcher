@@ -1598,10 +1598,12 @@ class _AppsPage extends StatefulWidget {
 
 class _AppsPageState extends State<_AppsPage>
     with AutomaticKeepAliveClientMixin {
-  /// The S24's navigation bar (~48 dp) is hidden while the keyboard is up, so
-  /// SafeArea's bottom shrinks and the bottom-anchored pad slides down into the
-  /// keyboard. Lift it by the same amount so enter stays fully tappable.
-  static const double _keyboardPadLift = 48;
+  /// With the IME up, the unlifted pad's down key bottom sits ~204 dp above the
+  /// bottom of the 780 dp canvas. Lift by whatever the keyboard covers beyond
+  /// that, plus a 14 dp gap, so up / enter / down stay above the keyboard.
+  /// 204 - 14 = 190.
+  static const double _keyboardClearance = 190;
+  static const double _maxKeyboardLift = 180;
 
   final TextEditingController _controller = TextEditingController();
   final FocusNode _searchFocus = FocusNode(debugLabel: 'app search');
@@ -1761,7 +1763,10 @@ class _AppsPageState extends State<_AppsPage>
     super.build(context);
     final p = widget.palette;
     final apps = _filteredApps;
-    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final padLift = keyboardInset == 0
+        ? 0.0
+        : (keyboardInset - _keyboardClearance).clamp(0.0, _maxKeyboardLift);
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 30),
@@ -1960,9 +1965,7 @@ class _AppsPageState extends State<_AppsPage>
                   Align(
                     alignment: Alignment.bottomRight,
                     child: Padding(
-                      padding: EdgeInsets.only(
-                        bottom: keyboardOpen ? _keyboardPadLift : 0,
-                      ),
+                      padding: EdgeInsets.only(bottom: padLift),
                       child: _NavPad(
                         palette: p,
                         onUp: () => _move(-1, apps),

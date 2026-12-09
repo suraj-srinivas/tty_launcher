@@ -140,21 +140,30 @@ void main() {
     expect(find.text('Camera'), findsOneWidget);
   });
 
-  testWidgets('pad lifts while the keyboard is present', (tester) async {
+  testWidgets('pad lifts so enter and down clear the keyboard', (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
     await pumpLauncher(tester);
     await showApps(tester);
 
-    final enter = semantic('enter');
-    final before = tester.getRect(enter);
+    final down = semantic('down');
+    final before = tester.getRect(down);
 
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     addTearDown(tester.view.resetViewInsets);
     await tester.pump();
 
-    expect(before.top - tester.getRect(enter).top, closeTo(48, 0.01));
+    final after = tester.getRect(down);
+    // viewInsets 300 - clearance 190 = 110 dp lift.
+    expect(before.top - after.top, closeTo(110, 0.01));
+    // The keyboard top is at 780 - 300 = 480; down now ends 14 dp above it.
+    expect(after.bottom, lessThan(480));
+    expect(after.bottom, closeTo(466, 0.01));
 
     tester.view.resetViewInsets();
     await tester.pump();
-    expect(tester.getRect(enter).top, closeTo(before.top, 0.01));
+    expect(tester.getRect(down).top, closeTo(before.top, 0.01));
   });
 }
