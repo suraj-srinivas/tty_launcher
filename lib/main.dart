@@ -685,7 +685,6 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
                 onDown: () => _moveSelection(1, favorites.length),
                 onEnter: () => _enterSelection(favorites),
                 onRight: () => _goToPage(1),
-                onSearch: _openSearch,
                 onSettings: _openSettings,
                 onPhone: dialer == null ? _openSearch : () => _launch(dialer.package),
                 onCamera: camera == null ? _openSearch : () => _launch(camera.package),
@@ -740,7 +739,6 @@ class _HomePage extends StatelessWidget {
     required this.onDown,
     required this.onEnter,
     required this.onRight,
-    required this.onSearch,
     required this.onSettings,
     required this.onPhone,
     required this.onCamera,
@@ -756,7 +754,6 @@ class _HomePage extends StatelessWidget {
   final VoidCallback onDown;
   final VoidCallback onEnter;
   final VoidCallback onRight;
-  final VoidCallback onSearch;
   final VoidCallback onSettings;
   final VoidCallback onPhone;
   final VoidCallback onCamera;
@@ -766,11 +763,6 @@ class _HomePage extends StatelessWidget {
     return SafeArea(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onVerticalDragEnd: (details) {
-          if (details.primaryVelocity != null && details.primaryVelocity! < -220) {
-            onSearch();
-          }
-        },
         onLongPress: onSettings,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
