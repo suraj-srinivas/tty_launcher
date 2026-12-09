@@ -186,7 +186,7 @@ Presets (each has its own font / prompt / accent):
 |---|---|---|---|---|
 | `green` | `#000` / `#33FF33` | JetBrains Mono | `>` | CRT scanlines |
 | `amber` | `#000` / `#FFB000` | IBM Plex Mono | `»` | CRT scanlines |
-| `dos` | `#080808` / `#E8E8E8` | VT323 | `>` | scale 1.5, row gap 10 |
+| `dos` | `#080808` / `#E8E8E8` | VT323 | `>` | scale 1.15, row gap 9, uppercase listing, scanlines |
 | `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` | blue accent `#268BD2` |
 | `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | orange accent `#E95420` |
 | `paper` | `#F4F2ED` / `#121211` | JetBrains Mono | — | light mode |
@@ -248,6 +248,10 @@ licence file.
     while `dumpsys battery` reports charging). Read the sticky
     `ACTION_BATTERY_CHANGED` broadcast's `EXTRA_STATUS` instead. Battery is
     polled every 5 s, so simulated state changes take up to 5 s to show.
+14. **Always `adb shell dumpsys battery reset` after faking battery state.**
+    `dumpsys battery set ac/status/unplug` persists; we once left the phone
+    reporting "discharging" on a real wireless charger. `reset` restores the real
+    fuel gauge immediately (verify `Wireless powered: true` / `status: 2`).
 
 ## 10. Verifying without eyes on the screen
 

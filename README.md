@@ -55,7 +55,7 @@ swipes are disabled. Earlier branches (`standard`, `variation-black`,
 |---|---|---|---|---|
 | `green` | P1 phosphor `#33FF33` on `#000000` | JetBrains Mono | `>` | CRT scanlines |
 | `amber` | P3 amber `#FFB000` on `#000000` | IBM Plex Mono | `»` | CRT scanlines |
-| `dos` | page white `#E8E8E8` on `#080808` | VT323 | `>` | DOS bitmap look; larger type, 13 dp row gap |
+| `dos` | page white `#E8E8E8` on `#080808` | VT323 | `>` | DOS `DIR` listing: uppercase labels, 1.15 scale, 9 dp rows, scanlines |
 | `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` | Solarized blue accent |
 | `ubuntu` | aubergine `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | Ubuntu orange accent |
 | `paper` | cream `#F4F2ED` / `#121211` | JetBrains Mono | `>` | light mode |

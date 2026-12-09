@@ -82,6 +82,7 @@ class TerminalStyle {
     this.scale = 1.0,
     this.gap = 14.0,
     this.crt = false,
+    this.uppercase = false,
   });
 
   final String id;
@@ -109,6 +110,9 @@ class TerminalStyle {
 
   /// Draw faint CRT scanlines for the phosphor styles.
   final bool crt;
+
+  /// Render app labels in caps, like a DOS directory listing.
+  final bool uppercase;
 
   static const green = TerminalStyle(
     id: 'green',
@@ -149,8 +153,10 @@ class TerminalStyle {
     accent: Color(0xFFE8E8E8),
     font: 'VT323',
     prompt: '>',
-    scale: 1.5,
-    gap: 10,
+    scale: 1.15,
+    gap: 9,
+    crt: true,
+    uppercase: true,
   );
 
   static const solarized = TerminalStyle(
@@ -205,6 +211,10 @@ class Palette {
 
   /// Type size for the active style's font metrics.
   double scaled(double size) => light ? size : size * style.scale;
+
+  /// Style-aware label rendering (DOS listings are uppercase).
+  String label(String value) =>
+      !light && style.uppercase ? value.toUpperCase() : value;
 }
 
 class MinimalApp extends StatefulWidget {
@@ -1075,7 +1085,7 @@ class _FavoriteRow extends StatelessWidget {
             ),
             Flexible(
               child: Text(
-                label,
+                p.label(label),
                 style: TextStyle(
                   color: selected ? p.bg : p.fg,
                   fontSize: p.scaled(19),
@@ -1284,7 +1294,7 @@ class _PadButtonState extends State<_PadButton> {
           height: 56,
           child: widget.arrow == 0
               ? Text(
-                  widget.label,
+                  p.label(widget.label),
                   style: TextStyle(
                     color: _pressed ? p.bg : p.fg,
                     fontSize: p.scaled(15),
@@ -1615,7 +1625,7 @@ class _AppsPageState extends State<_AppsPage>
                                           vertical: 2,
                                         ),
                                         child: Text(
-                                          app.label,
+                                          p.label(app.label),
                                           style: TextStyle(
                                             color:
                                                 isSelected ? p.bg : p.fg,
