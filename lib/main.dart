@@ -1763,84 +1763,89 @@ class _AppsPageState extends State<_AppsPage>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 20),
-            Focus(
-              onFocusChange: (value) => setState(() => _focused = value),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                // The whole box is a target, including the prompt and the
-                // padding around the narrow editable area.
-                onTap: _searchFocus.requestFocus,
-                child: Container(
-                  height: 52,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    border: Border.all(
-                      color: _focused ? p.fg : p.line,
-                      width: 1,
-                    ),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                  child: Row(
-                    children: [
-                      Text(
-                        '${p.style.prompt} ',
-                        style: TextStyle(
-                          color: p.accent,
-                          fontSize: p.scaled(15),
-                          height: 1.2,
-                        ),
+            TextFieldTapRegion(
+              child: Focus(
+                onFocusChange: (value) => setState(() => _focused = value),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  // The whole box is a target, including the prompt and the
+                  // padding around the narrow editable area.
+                  onTap: _searchFocus.requestFocus,
+                  child: Container(
+                    height: 52,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: _focused ? p.fg : p.line,
+                        width: 1,
                       ),
-                      Expanded(
-                        child: TextField(
-                          controller: _controller,
-                          focusNode: _searchFocus,
-                          cursorWidth: 1.2,
-                          cursorColor: p.fg,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          '${p.style.prompt} ',
                           style: TextStyle(
-                            color: p.fg,
+                            color: p.accent,
                             fontSize: p.scaled(15),
                             height: 1.2,
                           ),
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            isDense: true,
-                            hintText: 'search apps',
-                            hintStyle: TextStyle(
-                              color: p.muted,
+                        ),
+                        Expanded(
+                          child: TextField(
+                            controller: _controller,
+                            focusNode: _searchFocus,
+                            cursorWidth: 1.2,
+                            cursorColor: p.fg,
+                            style: TextStyle(
+                              color: p.fg,
                               fontSize: p.scaled(15),
                               height: 1.2,
                             ),
+                            decoration: InputDecoration(
+                              border: InputBorder.none,
+                              isDense: true,
+                              hintText: 'search apps',
+                              hintStyle: TextStyle(
+                                color: p.muted,
+                                fontSize: p.scaled(15),
+                                height: 1.2,
+                              ),
+                            ),
+                            onChanged: _applyQuery,
+                            // A tap on the list or pad should get the keyboard
+                            // out of the way without needing system back.
+                            onTapOutside: (_) => _searchFocus.unfocus(),
                           ),
-                          onChanged: _applyQuery,
                         ),
-                      ),
-                      if (_query.isNotEmpty)
-                        Semantics(
-                          button: true,
-                          label: 'clear search',
-                          child: _QuietTap(
-                            onTap: () {
-                              _controller.clear();
-                              _applyQuery('');
-                            },
-                            child: SizedBox(
-                              width: 44,
-                              height: 44,
-                              child: Align(
-                                alignment: Alignment.centerRight,
-                                child: Text(
-                                  'x',
-                                  style: TextStyle(
-                                    color: p.muted,
-                                    fontSize: p.scaled(16),
-                                    height: 1.2,
+                        if (_query.isNotEmpty)
+                          Semantics(
+                            button: true,
+                            label: 'clear search',
+                            child: _QuietTap(
+                              onTap: () {
+                                _controller.clear();
+                                _applyQuery('');
+                              },
+                              child: SizedBox(
+                                width: 44,
+                                height: 44,
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Text(
+                                    'x',
+                                    style: TextStyle(
+                                      color: p.muted,
+                                      fontSize: p.scaled(20),
+                                      height: 1.2,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -30,9 +30,9 @@ app list. Control keys carry minimal [Lucide](https://lucide.dev) line icons.
   secondary control. The pad has a single `right` arrow to open the apps screen.
 - **Screen 2** — a boxed inline search and the alphabetical app list, driven by
   the same pad (single `left` arrow to go back). The whole search box focuses the
-  field; the `x` has a 44 dp target. Typing filters live; dragging the list
-  carries the cursor with it so it never leaves the screen. Leaving the screen
-  clears the search and dismisses the keyboard.
+  field; the `x` has a 44 dp target, and tapping outside the box dismisses the
+  keyboard. Typing filters live; dragging the list carries the cursor with it so
+  it never leaves the screen. Leaving the screen clears the search.
 - **Bottom keys** — phone, camera and settings are icon keycaps, not text. A
   missing dialer/camera opens the apps screen instead.
 - **Settings** (long-press anywhere) — preset picker, lock-screen wallpaper,

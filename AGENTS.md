@@ -134,9 +134,10 @@ the application id casually — it looks like a new app and resets both.
 - Boxed inline search (52 dp, preset prompt inside, 15 sp, live filter, border
   brightens on focus). The whole box is a tap target — prompt and padding
   included — not just the editable TextField. The `x` clear control has a
-  44×44 dp target. The keyboard overlays; the page does not resize
-  (`resizeToAvoidBottomInset: false`). Filtering jumps the list to the top and
-  suppresses scroll-sync for 300 ms so the cursor cannot be left off-screen.
+  44×44 dp target (20 sp glyph). The keyboard overlays; the page does not resize
+  (`resizeToAvoidBottomInset: false`). Tapping outside the search box (list, pad)
+  dismisses the keyboard. Filtering jumps the list to the top and suppresses
+  scroll-sync for 300 ms so the cursor cannot be left off-screen.
 - Leaving screen 2 clears an active search and drops the keyboard, so coming
   back always starts from the full alphabetical list.
 - Alphabetical list, `[A]` headers (10 sp), rows 15 sp with 1 dp vertical padding.

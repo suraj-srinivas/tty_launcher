@@ -80,6 +80,11 @@ void main() {
     await tester.pump();
 
     expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+
+    // Tapping the list should dismiss the keyboard (onTapOutside).
+    await tester.tap(find.text('Camera'));
+    await tester.pump();
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isFalse);
   });
 
   testWidgets('clear target is 44 dp and leaving drops the filter', (
@@ -103,6 +108,10 @@ void main() {
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       isEmpty,
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+      isTrue,
     );
     expect(find.text('Camera'), findsOneWidget);
 
