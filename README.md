@@ -33,16 +33,17 @@ app list. Control keys carry minimal [Lucide](https://lucide.dev) line icons.
   below `down`.
 - **Screen 2** — a boxed inline search above the alphabetical app list, which
   sits in the **same terminal card** as screen 1 and uses the same 16 dp side
-  margins (selection is `>` + a blinking cursor). The settings key is centered
-  in the card footer. Driven by the same pad (single `left` arrow to go back).
+  margins (selection is `>` + a blinking cursor). The settings key sits below
+  the left arrow, in the right column, at the same size. Driven by the same pad
+  (single `left` arrow to go back).
   The whole search box focuses the field; the `x` has a 44 dp target, and
   tapping outside the box dismisses the keyboard. Typing filters live; dragging
   the list carries the cursor with it so it never leaves the screen. While the
   keyboard is up the pad lifts so `up`, `enter` and `down` stay tappable.
   Leaving the screen clears the search.
 - **Bottom keys** — phone and camera are wide icon keycaps, not text; settings
-  is an icon keycap centered in the screen-2 card footer. A missing
-  dialer/camera opens the apps screen instead.
+  is an icon keycap below the left arrow on screen 2. A missing dialer/camera
+  opens the apps screen instead.
 - **Settings** (long-press anywhere) — preset picker, lock-screen wallpaper,
   favourites editor, shortcut to the system Home-app setting.
 - Page swipes, list taps and the old swipe-up search are disabled by design.

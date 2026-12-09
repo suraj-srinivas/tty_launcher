@@ -1871,12 +1871,12 @@ class _AppsPage extends StatefulWidget {
 
 class _AppsPageState extends State<_AppsPage>
     with AutomaticKeepAliveClientMixin {
-  /// With the IME up, the apps pad's down key bottom sits ~132 dp above the
-  /// bottom of the 780 dp canvas (56 dp key + 12 + 56 + 12 + 56 from the pad
-  /// top, with an 8 dp page inset below). Lift by whatever the keyboard covers
+  /// With the IME up, the apps pad's down key bottom sits ~152 dp above the
+  /// bottom of the 780 dp canvas (the pad has a 12 dp gap + 56 dp settings key
+  /// below it, plus an 8 dp page inset). Lift by whatever the keyboard covers
   /// beyond that, plus a 14 dp gap, so up / enter / down stay above the
-  /// keyboard. 132 - 14 = 118.
-  static const double _keyboardClearance = 118;
+  /// keyboard. 152 - 14 = 138.
+  static const double _keyboardClearance = 138;
   static const double _maxKeyboardLift = 220;
 
   final TextEditingController _controller = TextEditingController();
@@ -2159,128 +2159,101 @@ class _AppsPageState extends State<_AppsPage>
                             borderRadius: BorderRadius.circular(10),
                           ),
                           clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(
-                                child: apps.isEmpty
-                                    ? Padding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                          18,
-                                          14,
-                                          18,
-                                          8,
-                                        ),
-                                        child: Align(
-                                          alignment: Alignment.topLeft,
-                                          child: Text(
-                                            'no matches',
-                                            style: _cardStyle(p, p.muted),
-                                          ),
-                                        ),
-                                      )
-                                    : NotificationListener<ScrollNotification>(
-                                        onNotification: (n) =>
-                                            _onScroll(n, apps),
-                                        child: ListView.builder(
-                                          key: _listKey,
-                                          controller: _scroll,
-                                          padding: const EdgeInsets.fromLTRB(
-                                            18,
-                                            14,
-                                            18,
-                                            8,
-                                          ),
-                                          addAutomaticKeepAlives: false,
-                                          addRepaintBoundaries: false,
-                                          itemCount: apps.length,
-                                          itemBuilder: (context, index) {
-                                            final app = apps[index];
-                                            final isSelected =
-                                                index == selected;
-                                            final showHeader =
-                                                index == 0 ||
-                                                app.label[0].toUpperCase() !=
-                                                    apps[index - 1].label[0]
-                                                        .toUpperCase();
-                                            final style = _cardStyle(
-                                              p,
-                                              isSelected ? p.accent : p.fg,
-                                              bold: isSelected,
-                                            );
-                                            return Column(
+                          child: apps.isEmpty
+                              ? Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    18,
+                                    14,
+                                    18,
+                                    12,
+                                  ),
+                                  child: Align(
+                                    alignment: Alignment.topLeft,
+                                    child: Text(
+                                      'no matches',
+                                      style: _cardStyle(p, p.muted),
+                                    ),
+                                  ),
+                                )
+                              : NotificationListener<ScrollNotification>(
+                                  onNotification: (n) => _onScroll(n, apps),
+                                  child: ListView.builder(
+                                    key: _listKey,
+                                    controller: _scroll,
+                                    padding: const EdgeInsets.fromLTRB(
+                                      18,
+                                      14,
+                                      18,
+                                      12,
+                                    ),
+                                    addAutomaticKeepAlives: false,
+                                    addRepaintBoundaries: false,
+                                    itemCount: apps.length,
+                                    itemBuilder: (context, index) {
+                                      final app = apps[index];
+                                      final isSelected = index == selected;
+                                      final showHeader =
+                                          index == 0 ||
+                                          app.label[0].toUpperCase() !=
+                                              apps[index - 1].label[0]
+                                                  .toUpperCase();
+                                      final style = _cardStyle(
+                                        p,
+                                        isSelected ? p.accent : p.fg,
+                                        bold: isSelected,
+                                      );
+                                      return Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          if (showHeader)
+                                            Padding(
+                                              padding: EdgeInsets.only(
+                                                top: index == 0 ? 0 : 16,
+                                                bottom: 4,
+                                              ),
+                                              child: Text(
+                                                '[${app.label[0].toUpperCase()}]',
+                                                style: TextStyle(
+                                                  color: p.muted,
+                                                  fontSize: p.scaled(11),
+                                                  letterSpacing: 1,
+                                                  height: 1.2,
+                                                ),
+                                              ),
+                                            ),
+                                          Container(
+                                            key: _rowKey(app.package),
+                                            child: Row(
                                               crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
+                                                  CrossAxisAlignment.center,
                                               children: [
-                                                if (showHeader)
-                                                  Padding(
-                                                    padding: EdgeInsets.only(
-                                                      top: index == 0 ? 0 : 16,
-                                                      bottom: 4,
-                                                    ),
-                                                    child: Text(
-                                                      '[${app.label[0].toUpperCase()}]',
-                                                      style: TextStyle(
-                                                        color: p.muted,
-                                                        fontSize: p.scaled(11),
-                                                        letterSpacing: 1,
-                                                        height: 1.2,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                Container(
-                                                  key: _rowKey(app.package),
-                                                  child: Row(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .center,
-                                                    children: [
-                                                      Text(
-                                                        isSelected
-                                                            ? '> '
-                                                            : '  ',
-                                                        style: style,
-                                                      ),
-                                                      Flexible(
-                                                        child: Text(
-                                                          p.label(app.label),
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                          style: style,
-                                                        ),
-                                                      ),
-                                                      if (isSelected)
-                                                        _BlinkingCursor(
-                                                          color: p.accent,
-                                                          active: widget.active,
-                                                        ),
-                                                    ],
+                                                Text(
+                                                  isSelected ? '> ' : '  ',
+                                                  style: style,
+                                                ),
+                                                Flexible(
+                                                  child: Text(
+                                                    p.label(app.label),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: style,
                                                   ),
                                                 ),
+                                                if (isSelected)
+                                                  _BlinkingCursor(
+                                                    color: p.accent,
+                                                    active: widget.active,
+                                                  ),
                                               ],
-                                            );
-                                          },
-                                        ),
-                                      ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  top: 8,
-                                  bottom: 12,
-                                ),
-                                child: Center(
-                                  child: _TerminalAction(
-                                    palette: p,
-                                    label: 'settings',
-                                    glyph: _ActionGlyph.settings,
-                                    width: 88,
-                                    onTap: widget.onSettings,
+                                            ),
+                                          ),
+                                        ],
+                                      );
+                                    },
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
                         );
                       },
                     ),
@@ -2290,16 +2263,32 @@ class _AppsPageState extends State<_AppsPage>
                     alignment: Alignment.bottomRight,
                     child: Padding(
                       padding: EdgeInsets.only(bottom: padLift),
-                      child: _NavPad(
-                        palette: p,
-                        onUp: () => _move(-1, apps),
-                        onEnter: () => _enter(apps),
-                        onDown: () => _move(1, apps),
-                        onLeft: widget.onLeft,
-                        gap: _homeKeyGap,
-                        pageGap: _homePageGap,
-                        boxPageKey: true,
-                        emphasizeEnter: true,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          _NavPad(
+                            palette: p,
+                            onUp: () => _move(-1, apps),
+                            onEnter: () => _enter(apps),
+                            onDown: () => _move(1, apps),
+                            onLeft: widget.onLeft,
+                            gap: _homeKeyGap,
+                            pageGap: _homePageGap,
+                            boxPageKey: true,
+                            bottomPad: 0,
+                            emphasizeEnter: true,
+                          ),
+                          const SizedBox(height: _homeKeyGap),
+                          _TerminalAction(
+                            palette: p,
+                            label: 'settings',
+                            glyph: _ActionGlyph.settings,
+                            width: 74,
+                            height: 56,
+                            onTap: widget.onSettings,
+                          ),
+                        ],
                       ),
                     ),
                   ),

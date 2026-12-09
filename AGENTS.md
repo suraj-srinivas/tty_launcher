@@ -143,23 +143,25 @@ the application id casually — it looks like a new app and resets both.
 - Alphabetical app list inside the **same boxed terminal card** as screen 1
   (`surface`, 1 dp `line`, 10 dp radius), filling the space from the search box
   to the 8 dp bottom inset. The page uses 16 dp side padding (same as home), so
-  the card fills the previous left margin. A centered settings keycap sits in the
-  card footer. `[A]` headers stay 11 sp; rows are 16 sp at 1.6 line height; the
+  the card fills the previous left margin. The settings key lives outside the
+  card, below the left arrow. `[A]` headers stay 11 sp; rows are 16 sp at 1.6
+  line height; the
   selected row is `> app` in accent bold with a blinking block cursor, idle rows
   have a leading space. Rows are **not tappable**; the pad moves the cursor and
   `enter` launches. `up`/`down` auto-repeat as above. Touch scrolling is still
   allowed here and the cursor follows it.
 - Pad has `up`, `enter`, `down`, then a single boxed `left` arrow (74×56,
   24 px icons, same keycap style as the home `right` key, 20 dp below `down`).
-  The pad keeps a 48 dp bottom spacer before the settings key. While the keyboard
-  is up the whole pad lifts by the inset beyond a 118 dp clearance (≈182 dp for
-  the S24's ~300 dp keyboard), so `up`, `enter` and `down` stay fully visible and
-  tappable. The lift drops back to zero when the keyboard hides.
+  Below the left arrow is the settings key, same 74×56 size. While the keyboard
+  is up the whole right column lifts by the inset beyond a 138 dp clearance
+  (≈162 dp for the S24's ~300 dp keyboard), so `up`, `enter` and `down` stay
+  fully visible and tappable. The lift drops back to zero when the keyboard
+  hides.
 - Touch scrolling is allowed but the cursor follows it: during a drag and at
   scroll end the selection snaps to the row nearest the viewport centre, so it can
   never scroll away. Pad-driven `ensureVisible` suspends that sync.
-- Centered settings icon keycap (88×52 dp) in the card footer opens the
-  settings sheet.
+- Settings icon keycap (74×56 dp) below the left arrow, same size as the pad
+  keys, opens the settings sheet.
 - Cursor and scroll survive switching screens (`AutomaticKeepAliveClientMixin`);
   an active search is intentionally reset on leave.
 
@@ -255,8 +257,9 @@ tinted with `ColorFilter.mode(..., BlendMode.srcIn)`; see
 hand-draw new glyphs; add an asset from the same set so the 2 px line weight
 stays consistent.
 
-Keycaps: 62×60 on home, 74×56 on apps, 150×60 for phone/camera, 88×52 for the
-apps settings key (centered in the card footer). Shell = 1 px frame in `muted` (or `accent` for enter), 8 dp
+Keycaps: 62×60 on home, 74×56 on apps, 150×60 for phone/camera, 74×56 for the
+apps settings key (below the left arrow, same size as the pad keys). Shell =
+1 px frame in `muted` (or `accent` for enter), 8 dp
 radius, 6% foreground wash; pressed = 14% wash. The home page key is boxed and
 20 dp below `down`; the apps back key is boxed and 20 dp below `down` (with a
 48 dp bottom spacer). Enter
