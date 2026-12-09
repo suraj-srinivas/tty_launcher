@@ -79,7 +79,7 @@ class MainActivity : FlutterActivity() {
             }
             .filter { (it["label"] as String).isNotEmpty() }
             .distinctBy { it["package"] }
-            .sortedBy { (it["label"] as String).lowercase() }
+            // Dart sorts case-insensitively and dedupes labels; don't do it twice.
             .toList()
     }
 
@@ -112,13 +112,18 @@ class MainActivity : FlutterActivity() {
      * Fills the lock screen with the preset background (plus CRT scanlines for
      * the phosphor styles). No text: One UI draws the clock and notifications,
      * and anything else just competes with them.
+     *
+     * The bitmap is full-panel ARGB_8888 (~10 MB at 1080×2340). It is recycled
+     * in the `finally` block as soon as WallpaperManager has copied it, so the
+     * launcher does not keep that allocation around until the next GC.
      */
     private fun setTerminalWallpaper(bg: Int, scanlines: Boolean): Boolean {
+        var bitmap: Bitmap? = null
         return try {
             val metrics = resources.displayMetrics
             val width = metrics.widthPixels
             val height = metrics.heightPixels
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             canvas.drawColor(bg)
 
@@ -142,6 +147,8 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             Log.e("TerminalWallpaper", "wallpaper failed", e)
             false
+        } finally {
+            bitmap?.recycle()
         }
     }
 

@@ -105,7 +105,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await capture(tester, 'home');
 
-    await tester.drag(find.byType(PageView), const Offset(-380, 0));
+    // PageView gestures are disabled on purpose; drive the controller instead.
+    final pageView = tester.widget<PageView>(find.byType(PageView));
+    pageView.controller!.jumpToPage(1);
     await tester.pumpAndSettle();
     await capture(tester, 'apps');
 

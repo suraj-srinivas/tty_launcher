@@ -165,15 +165,15 @@ All UI is `lib/main.dart` (~1.95k lines, one file):
 | `TerminalStyle` | A preset: id/label, bg/fg/muted/line/surface/accent, optional `selectionBg`/`selectionFg`, font family, prompt glyph, type `scale`, row `gap`, `crt`, `uppercase`. `TerminalStyle.all` drives the picker; `byId` aliases legacy `vt220` → `dos` |
 | `Palette` | Paper (light) colours or the active preset; resolves `accent`, `selectionBg/Fg`, applies `scaled()` and `label()` |
 | `MinimalApp` / `_MinimalAppState` | `MaterialApp`; loads `light` + `terminal_style`, applies the preset font, wraps the tree in `_Scanlines` for CRT presets |
-| `Launcher` / `_LauncherState` | App list, favourites, page index, home cursor, settings callbacks. **No per-second state** |
-| `_TerminalHeader` | Stateful, lifecycle-aware: owns the 1 s clock and 5 s battery poll; stops on pause, restarts on resume |
-| `_HomePage` | Header + favourites + `_NavPad` + phone/camera keycaps |
+| `Launcher` / `_LauncherState` | App list, favourites (cached rows + package→entry map), page index, home cursor (`ValueNotifier`), settings callbacks. **No per-second state** |
+| `_TerminalHeader` | Stateful, lifecycle-aware: owns the 1 s clock and 5 s battery poll; stops on pause, restarts on resume. Sits behind a `RepaintBoundary` |
+| `_HomePage` | Header + favourites + `_NavPad` + phone/camera keycaps; `ValueListenableBuilder` rebuilds only the rows on a cursor move |
 | `_FavoriteRow` | Inverse row; prompt only when selected |
 | `_NavPad` / `_PadButton` | Five-button column (up/enter/down + optional left/right); repeat and release-to-act logic; Lucide icons |
 | `_KeySurface` | Shared keycap shell: double TUI frame, 6% foreground wash, inverts to solid on press |
 | `_TerminalAction` | Icon keycap (phone/camera/settings) using `_KeySurface`; 24 px Lucide asset tinted to the accent |
 | `_ActionGlyph` / `_padAssets` | Enum→asset mapping for the eight PNG masks |
-| `_AppsPage` / `_AppsPageState` | Inline search + selectable app list + pad + settings icon; scroll-sync and key map |
+| `_AppsPage` / `_AppsPageState` | Inline search + selectable app list + pad + settings icon; cached filter, scroll-sync and key map |
 | `SettingsSheet`, `_Choice`, `_SheetRow` | Fixed 3×2 style grid, lock wallpaper, favourites editor, home-app shortcut |
 | `FavoritesEditor` | Toggle favourites; a normal tappable list (settings context) |
 
@@ -182,7 +182,7 @@ Kotlin: `android/app/src/main/kotlin/dev/ssrinivas/minimal_home/MainActivity.kt`
 
 | Method | Args | Returns |
 |---|---|---|
-| `getApps` | – | `[{package, label}]`, sorted, self excluded |
+| `getApps` | – | `[{package, label}]`, self excluded; Dart sorts/dedupes labels |
 | `launch` | `package` | bool |
 | `batteryStatus` | – | `{level: 0–100, charging: bool}` |
 | `openHomeSettings` | – | bool |
@@ -321,20 +321,43 @@ for font loading and `toImage`; the SDK font path is resolved from `FLUTTER_ROOT
 
 ## 11. Resource rules (keep it lean)
 
-- The clock ticker lives **inside `_TerminalHeader`**. Only the header rebuilds
-  per second; do not move `_now`/battery back into `Launcher`.
+- The clock ticker lives **inside `_TerminalHeader`**. The time, date and
+  battery are separate `ValueNotifier`s: a tick rebuilds the clock `Text`, the
+  date only when the day changes, and the battery row only when level/charging
+  changes. The header sits behind a `RepaintBoundary`, so a tick does not
+  repaint the favourites, pad, keycaps or scanlines.
+- The home cursor is a `ValueNotifier`; a pad move rebuilds only the favourites
+  rows. The apps-page cursor does the same for its list, so the search field,
+  pad and keycaps are not rebuilt on every move.
 - The header stops its timer on `inactive`/`paused`, restarts on `resumed`.
-- Battery poll is 5 s and only `setState`s when level or charging changed.
+- Battery poll is 5 s and only updates the notifier when level or charging
+  changed.
 - `getApps` is throttled to once per 15 s (startup and long resumes refresh); the
-  list is only `setState`-ed when packages/labels actually changed.
+  list is only `setState`-ed when packages/labels actually changed. The initial
+  reload runs after the first frame, and concurrent reloads are rejected.
+- Derived data is computed once per app-list change and cached: `_appByPackage`,
+  `_favoriteRows`, the filtered app list (`_filteredApps`) and the lower-cased
+  `AppEntry.search` labels used by filtering/sorting. Do not reintroduce
+  per-build getters that allocate a new list of ~170 entries.
 - Prefs writes happen only on real favourites/seed/override changes; overrides are
   parsed once into `_labelOverrides`.
 - Scroll-sync is throttled to ~16 Hz; programmatic reveals set `_suspendSync` and
-  `_suppressSyncUntil`.
+  `_suppressSyncUntilMs`.
 - Filtering jumps to the top (`_scroll.jumpTo(0)`) and suppresses sync for 300 ms.
+- The app list sets `addAutomaticKeepAlives: false` and
+  `addRepaintBoundaries: false`: rows are cheap text and per-row layers cost more
+  RAM than they save.
+- Keycaps invert instantly (no implicit animation) and Lucide masks are tinted
+  through `Image.color`/`colorBlendMode`, not a `ColorFiltered` layer.
 - Status bar is re-hidden on every resume.
-- Painters are const where possible; scanlines are one `CustomPaint` and only for
-  CRT presets.
+- Painters are const where possible; scanlines are one `CustomPaint`, cached as a
+  single path, and only for CRT presets.
+- The wallpaper is a full-panel ARGB_8888 bitmap (~10 MB). Kotlin recycles it in
+  a `finally` block right after `WallpaperManager` copies it; keep it that way.
+- The manifest opts out of Impeller (`EnableImpeller=false`). On the S24 that
+  measured ~25–30 MB less graphics RAM while home is visible (Skia EGL ~60 MB vs
+  Impeller ~80–90 MB) with no visible benefit from Impeller for this text UI.
+  Re-measure with `dumpsys meminfo` before changing it.
 
 ## 12. Known rough edges / plausible next steps
 

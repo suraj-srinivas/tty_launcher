@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -54,13 +55,17 @@ const List<String> _defaultFavoriteCandidates = [
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Hide the status bar: the launcher's own clock and battery ring replace it.
+  // Start both platform round-trips before awaiting either one: the first
+  // frame should wait for the slower call, not the sum of the two.
+  // Hide the status bar: the launcher's own clock and battery bar replace it.
   // The navigation bar stays so gestures and buttons keep working.
-  await SystemChrome.setEnabledSystemUIMode(
+  final prefsFuture = SharedPreferences.getInstance();
+  final uiFuture = SystemChrome.setEnabledSystemUIMode(
     SystemUiMode.manual,
     overlays: [SystemUiOverlay.bottom],
   );
-  final prefs = await SharedPreferences.getInstance();
+  final prefs = await prefsFuture;
+  await uiFuture;
   runApp(MinimalApp(prefs: prefs));
 }
 
@@ -272,6 +277,25 @@ class _MinimalAppState extends State<MinimalApp> {
   Widget build(BuildContext context) {
     final brightness = _light ? Brightness.light : Brightness.dark;
     final palette = _palette;
+    // Avoid ColorScheme.fromSeed: the app paints every surface itself, and the
+    // HCT palette computation is pure startup/theme-switch cost here.
+    final colorScheme = brightness == Brightness.light
+        ? ColorScheme.light(
+            primary: palette.fg,
+            onPrimary: palette.bg,
+            secondary: palette.accent,
+            onSecondary: palette.bg,
+            surface: palette.surface,
+            onSurface: palette.fg,
+          )
+        : ColorScheme.dark(
+            primary: palette.fg,
+            onPrimary: palette.bg,
+            secondary: palette.accent,
+            onSecondary: palette.bg,
+            surface: palette.surface,
+            onSurface: palette.fg,
+          );
     return MaterialApp(
       title: 'srj terminal phone',
       debugShowCheckedModeBanner: false,
@@ -279,11 +303,7 @@ class _MinimalAppState extends State<MinimalApp> {
         useMaterial3: true,
         brightness: brightness,
         scaffoldBackgroundColor: palette.bg,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: palette.fg,
-          brightness: brightness,
-          surface: palette.surface,
-        ),
+        colorScheme: colorScheme,
         fontFamily: _light ? 'JetBrainsMono' : _style.font,
         splashFactory: NoSplash.splashFactory,
         highlightColor: Colors.transparent,
@@ -325,12 +345,22 @@ class _MinimalAppState extends State<MinimalApp> {
 class _Scanlines extends CustomPainter {
   const _Scanlines();
 
+  static final Paint _paint = Paint()..color = const Color(0x18000000);
+  static Size? _pathSize;
+  static Path? _path;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0x18000000);
-    for (double y = 0; y < size.height; y += 3) {
-      canvas.drawRect(Rect.fromLTWH(0, y, size.width, 1), paint);
+    if (_pathSize != size) {
+      final path = Path();
+      for (double y = 0; y < size.height; y += 3) {
+        path.addRect(Rect.fromLTWH(0, y, size.width, 1));
+      }
+      _pathSize = size;
+      _path = path;
     }
+    // One retained path instead of rebuilding 260 rects on every repaint.
+    canvas.drawPath(_path!, _paint);
   }
 
   @override
@@ -338,10 +368,14 @@ class _Scanlines extends CustomPainter {
 }
 
 class AppEntry {
-  const AppEntry({required this.package, required this.label});
+  AppEntry({required this.package, required this.label})
+    : search = label.toLowerCase();
 
   final String package;
   final String label;
+
+  /// Lower-cased label, computed once for sorting and live search.
+  final String search;
 }
 
 class Launcher extends StatefulWidget {
@@ -364,14 +398,16 @@ class Launcher extends StatefulWidget {
 
 class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
   final PageController _pages = PageController();
-  final GlobalKey _homeKey = GlobalKey();
+  final ValueNotifier<int> _selected = ValueNotifier<int>(0);
 
   List<AppEntry> _apps = const [];
+  Map<String, AppEntry> _appByPackage = const {};
+  List<_Favorite> _favoriteRows = const [];
   List<String> _favorites = const [];
   int _page = 0;
-  int _selected = 0;
   bool _loaded = false;
-  DateTime? _lastLoad;
+  bool _reloading = false;
+  int _lastLoadMs = 0;
   late final Map<String, String> _labelOverrides;
 
   Palette get p => widget.palette;
@@ -382,12 +418,16 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _favorites = widget.prefs.getStringList('favorites') ?? const [];
     _labelOverrides = _loadLabelOverrides();
-    _reload(force: true);
+    // Let the header/pad paint before the package query and list parsing land.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_reload(force: true));
+    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _selected.dispose();
     _pages.dispose();
     super.dispose();
   }
@@ -396,11 +436,16 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       // Some OEM system UI re-shows the status bar after a resume.
-      SystemChrome.setEnabledSystemUIMode(
-        SystemUiMode.manual,
-        overlays: [SystemUiOverlay.bottom],
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(
+          SystemUiMode.manual,
+          overlays: [SystemUiOverlay.bottom],
+        ),
       );
-      _reload();
+      // Do not make the first resumed frame wait on a package query.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_reload());
+      });
       if (_page != 0) _pages.jumpToPage(0);
     }
   }
@@ -414,29 +459,25 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
     );
   }
 
-  void _moveSelection(int delta, int count) {
+  void _moveSelection(int delta) {
+    final count = _favoriteRows.length;
     if (count == 0) return;
-    setState(() {
-      _selected = (_selected + delta) % count;
-      if (_selected < 0) _selected += count;
-    });
+    final next = (_selected.value + delta) % count;
+    _selected.value = next < 0 ? next + count : next;
   }
 
-  void _enterSelection(List<_Favorite> rows) {
-    if (rows.isEmpty) return;
-    final index = _selected.clamp(0, rows.length - 1);
-    _launch(rows[index].package);
+  void _enterSelection() {
+    if (_favoriteRows.isEmpty) return;
+    final index = _selected.value.clamp(0, _favoriteRows.length - 1);
+    _launch(_favoriteRows[index].package);
   }
 
   Future<void> _reload({bool force = false}) async {
     // A package query across ~170 apps is not free; don't redo it every time the
     // launcher is resumed a few seconds after leaving.
-    final now = DateTime.now();
-    if (!force &&
-        _lastLoad != null &&
-        now.difference(_lastLoad!) < const Duration(seconds: 15)) {
-      return;
-    }
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    if (_reloading || (!force && nowMs - _lastLoadMs < 15000)) return;
+    _reloading = true;
     try {
       final raw = await _channel.invokeMethod<List<Object?>>('getApps');
       final overrides = _labelOverrides;
@@ -446,11 +487,14 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
         final package = item['package'] as String?;
         final label = item['label'] as String?;
         if (package == null || label == null) continue;
-        apps.add(AppEntry(package: package, label: overrides[package] ?? label));
+        apps.add(
+          AppEntry(package: package, label: overrides[package] ?? label),
+        );
       }
-      apps.sort(
-        (a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()),
-      );
+      apps.sort((a, b) {
+        final byLabel = a.search.compareTo(b.search);
+        return byLabel != 0 ? byLabel : a.package.compareTo(b.package);
+      });
       // Two packages can share a label (Google and Samsung Messages both show
       // as "Messages"). A text list cannot tell them apart, so keep one; the
       // tie-break is the package name, which is stable across queries.
@@ -475,22 +519,27 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
         if (byPackage.containsKey(package)) seeded.add(package);
       }
       final seedVersion = widget.prefs.getInt('favorites_seed') ?? 0;
-      final nextFavorites =
-          (seedVersion < 2 && seeded.isNotEmpty)
-              ? seeded
-              : (cleanedFavorites.isEmpty
-                  ? _defaultFavorites(unique)
-                  : cleanedFavorites);
+      final nextFavorites = (seedVersion < 2 && seeded.isNotEmpty)
+          ? seeded
+          : (cleanedFavorites.isEmpty
+                ? _defaultFavorites(unique)
+                : cleanedFavorites);
+      final favoriteRows = _rowsFor(byPackage, nextFavorites);
       final appsChanged = !_sameApps(unique, _apps);
       final favoritesChanged = !_sameStrings(nextFavorites, _favorites);
-      _lastLoad = DateTime.now();
+      _lastLoadMs = DateTime.now().millisecondsSinceEpoch;
       if (!mounted) return;
       if (appsChanged || favoritesChanged || !_loaded) {
         setState(() {
           _apps = unique;
+          _appByPackage = byPackage;
           _favorites = nextFavorites;
+          _favoriteRows = favoriteRows;
           _loaded = true;
         });
+        _selected.value = favoriteRows.isEmpty
+            ? 0
+            : _selected.value.clamp(0, favoriteRows.length - 1);
       }
       if (favoritesChanged) {
         widget.prefs.setStringList('favorites', nextFavorites);
@@ -499,7 +548,28 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
     } on PlatformException {
       if (!mounted) return;
       setState(() => _loaded = true);
+    } finally {
+      _reloading = false;
     }
+  }
+
+  /// Favourite rows for [favorites], in the same order, deduped by label.
+  ///
+  /// Cached because the cursor moves through this list far more often than the
+  /// app list changes; rebuilding the rows on every keypress was pure garbage.
+  List<_Favorite> _rowsFor(
+    Map<String, AppEntry> byPackage,
+    List<String> favorites,
+  ) {
+    final rows = <_Favorite>[];
+    final seenLabels = <String>{};
+    for (final package in favorites) {
+      final app = byPackage[package];
+      if (app == null) continue;
+      if (!seenLabels.add(app.label)) continue;
+      rows.add(_Favorite(label: app.label, package: package));
+    }
+    return rows;
   }
 
   bool _sameApps(List<AppEntry> a, List<AppEntry> b) {
@@ -563,18 +633,10 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
     return picks;
   }
 
-  String? _labelOf(String package) {
-    for (final app in _apps) {
-      if (app.package == package) return app.label;
-    }
-    return null;
-  }
-
   AppEntry? _firstMatch(List<String> preferred) {
     for (final package in preferred) {
-      for (final app in _apps) {
-        if (app.package == package) return app;
-      }
+      final app = _appByPackage[package];
+      if (app != null) return app;
     }
     return null;
   }
@@ -603,7 +665,8 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
         onEditFavorites: _editFavorites,
         onStyleSelected: widget.onStyleSelected,
         onSetWallpaper: _setTerminalWallpaper,
-        onOpenHomeSettings: () => _channel.invokeMethod<bool>('openHomeSettings'),
+        onOpenHomeSettings: () =>
+            _channel.invokeMethod<bool>('openHomeSettings'),
       ),
     );
   }
@@ -622,18 +685,20 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
   Future<void> _editFavorites() async {
     final result = await Navigator.of(context).push<List<String>>(
       MaterialPageRoute(
-        builder: (context) => FavoritesEditor(
-          palette: p,
-          apps: _apps,
-          selected: _favorites,
-        ),
+        builder: (context) =>
+            FavoritesEditor(palette: p, apps: _apps, selected: _favorites),
       ),
     );
     if (result == null || !mounted) return;
+    final rows = _rowsFor(_appByPackage, result);
     setState(() {
       _favorites = result;
-      widget.prefs.setStringList('favorites', result);
+      _favoriteRows = rows;
     });
+    _selected.value = rows.isEmpty
+        ? 0
+        : _selected.value.clamp(0, rows.length - 1);
+    widget.prefs.setStringList('favorites', result);
   }
 
   // ------------------------------------------------------------------ ui ---
@@ -658,9 +723,7 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
 
     final dialer = _firstMatch(_dialerPackages);
     final camera = _firstMatch(_cameraPackages);
-    final favorites = _favoriteRows();
-    final selectedIndex =
-        favorites.isEmpty ? 0 : _selected.clamp(0, favorites.length - 1);
+    final favorites = _favoriteRows;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlay,
@@ -679,13 +742,12 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
             onPageChanged: (index) => setState(() => _page = index),
             children: [
               _HomePage(
-                key: _homeKey,
                 palette: p,
                 favorites: favorites,
-                selectedIndex: selectedIndex,
-                onUp: () => _moveSelection(-1, favorites.length),
-                onDown: () => _moveSelection(1, favorites.length),
-                onEnter: () => _enterSelection(favorites),
+                selected: _selected,
+                onUp: () => _moveSelection(-1),
+                onDown: () => _moveSelection(1),
+                onEnter: _enterSelection,
                 onRight: () => _goToPage(1),
                 onSettings: _openSettings,
                 onPhone: dialer == null
@@ -709,18 +771,6 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
       ),
     );
   }
-
-  List<_Favorite> _favoriteRows() {
-    final rows = <_Favorite>[];
-    final seenLabels = <String>{};
-    for (final package in _favorites) {
-      final label = _labelOf(package);
-      if (label == null) continue;
-      if (!seenLabels.add(label)) continue;
-      rows.add(_Favorite(label: label, package: package));
-    }
-    return rows;
-  }
 }
 
 class _Favorite {
@@ -734,10 +784,9 @@ class _Favorite {
 
 class _HomePage extends StatelessWidget {
   const _HomePage({
-    super.key,
     required this.palette,
     required this.favorites,
-    required this.selectedIndex,
+    required this.selected,
     required this.onUp,
     required this.onDown,
     required this.onEnter,
@@ -749,7 +798,7 @@ class _HomePage extends StatelessWidget {
 
   final Palette palette;
   final List<_Favorite> favorites;
-  final int selectedIndex;
+  final ValueListenable<int> selected;
   final VoidCallback onUp;
   final VoidCallback onDown;
   final VoidCallback onEnter;
@@ -771,26 +820,41 @@ class _HomePage extends StatelessWidget {
             children: [
               const SizedBox(height: 78),
               Center(
-                child: _TerminalHeader(palette: palette),
+                // The clock ticks every second. A repaint boundary keeps that
+                // tick from re-painting the favourites, pad, keycaps and
+                // scanlines behind it.
+                child: RepaintBoundary(
+                  child: _TerminalHeader(palette: palette),
+                ),
               ),
               Expanded(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
-                      child: SingleChildScrollView(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (var i = 0; i < favorites.length; i++)
-                              _FavoriteRow(
-                                palette: palette,
-                                label: favorites[i].label,
-                                selected: i == selectedIndex,
-                                last: i == favorites.length - 1,
-                              ),
-                          ],
-                        ),
+                      // Only the cursor row subtree rebuilds when the pad is
+                      // pressed; the header and keycaps stay put.
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: selected,
+                        builder: (context, rawIndex, _) {
+                          final index = favorites.isEmpty
+                              ? 0
+                              : rawIndex.clamp(0, favorites.length - 1);
+                          return SingleChildScrollView(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (var i = 0; i < favorites.length; i++)
+                                  _FavoriteRow(
+                                    palette: palette,
+                                    label: favorites[i].label,
+                                    selected: i == index,
+                                    last: i == favorites.length - 1,
+                                  ),
+                              ],
+                            ),
+                          );
+                        },
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -848,9 +912,16 @@ class _TerminalHeader extends StatefulWidget {
 
 class _TerminalHeaderState extends State<_TerminalHeader>
     with WidgetsBindingObserver {
-  DateTime _now = DateTime.now();
-  int _battery = 0;
-  bool _charging = false;
+  // Split the header into three independent value notifiers. A clock tick then
+  // rebuilds one Text, not the date and battery row as well.
+  final ValueNotifier<String> _time = ValueNotifier<String>('');
+  final ValueNotifier<String> _date = ValueNotifier<String>('');
+  final ValueNotifier<({int level, bool charging})> _battery =
+      ValueNotifier<({int level, bool charging})>((level: 0, charging: false));
+
+  late TextStyle _timeStyle;
+  late TextStyle _smallStyle;
+
   Timer? _timer;
   int _ticks = 0;
 
@@ -858,15 +929,45 @@ class _TerminalHeaderState extends State<_TerminalHeader>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _refreshBattery();
+    _cacheStyles();
+    final now = DateTime.now();
+    _time.value = _formatTime(now);
+    _date.value = _formatDate(now);
+    unawaited(_refreshBattery());
     _startTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant _TerminalHeader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.palette, widget.palette)) _cacheStyles();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _stopTimer();
+    _time.dispose();
+    _date.dispose();
+    _battery.dispose();
     super.dispose();
+  }
+
+  /// TextStyle objects depend only on the palette; reuse them across ticks.
+  void _cacheStyles() {
+    final p = widget.palette;
+    _timeStyle = TextStyle(
+      color: p.fg,
+      fontSize: p.scaled(34),
+      fontWeight: FontWeight.w400,
+      letterSpacing: 0,
+      height: 1.0,
+    );
+    _smallStyle = TextStyle(
+      color: p.muted,
+      fontSize: p.scaled(11.5),
+      height: 1.2,
+    );
   }
 
   void _startTimer() {
@@ -890,110 +991,125 @@ class _TerminalHeaderState extends State<_TerminalHeader>
 
   void _tick({bool forceBattery = false}) {
     if (!mounted) return;
-    setState(() => _now = DateTime.now());
-    if (forceBattery || ++_ticks % 5 == 0) _refreshBattery();
+    final now = DateTime.now();
+    _time.value = _formatTime(now);
+    final date = _formatDate(now);
+    if (date != _date.value) _date.value = date;
+    if (forceBattery || ++_ticks % 5 == 0) unawaited(_refreshBattery());
   }
 
   Future<void> _refreshBattery() async {
     try {
-      final status =
-          await _channel.invokeMethod<Map<Object?, Object?>>('batteryStatus');
+      final status = await _channel.invokeMethod<Map<Object?, Object?>>(
+        'batteryStatus',
+      );
       final level = status?['level'] as int?;
       if (level == null || !mounted) return;
-      final charging = status?['charging'] as bool? ?? _charging;
-      if (level != _battery || charging != _charging) {
-        setState(() {
-          _battery = level;
-          _charging = charging;
-        });
-      }
+      final reading = (
+        level: level.clamp(0, 100).toInt(),
+        charging: status?['charging'] as bool? ?? _battery.value.charging,
+      );
+      if (reading != _battery.value) _battery.value = reading;
     } on PlatformException {
       // Battery is cosmetic; leave the last known value.
     }
   }
 
-  String get _timeText {
+  static String _formatTime(DateTime now) {
     String two(int value) => value.toString().padLeft(2, '0');
-    return '${two(_now.hour)}:${two(_now.minute)}:${two(_now.second)}';
+    return '${two(now.hour)}:${two(now.minute)}:${two(now.second)}';
   }
 
-  String get _dateText {
+  static String _formatDate(DateTime now) {
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     String two(int value) => value.toString().padLeft(2, '0');
-    return '${weekdays[_now.weekday - 1]} ${two(_now.day)} '
-        '${months[_now.month - 1]} ${_now.year}';
+    return '${weekdays[now.weekday - 1]} ${two(now.day)} '
+        '${months[now.month - 1]} ${now.year}';
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = widget.palette;
-    final level = _battery.clamp(0, 100);
-    final filled = (level / 10).round().clamp(0, 10);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text(
-          _timeText,
-          style: TextStyle(
-            color: palette.fg,
-            fontSize: palette.scaled(34),
-            fontWeight: FontWeight.w400,
-            letterSpacing: 0,
-            height: 1.0,
-          ),
+        ValueListenableBuilder<String>(
+          valueListenable: _time,
+          builder: (context, value, _) => Text(value, style: _timeStyle),
         ),
         const SizedBox(height: 8),
-        Text(
-          _dateText,
-          style: TextStyle(
-            color: palette.muted,
-            fontSize: palette.scaled(11.5),
-            height: 1.2,
-          ),
+        ValueListenableBuilder<String>(
+          valueListenable: _date,
+          builder: (context, value, _) => Text(value, style: _smallStyle),
         ),
         const SizedBox(height: 12),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '[',
-              style: TextStyle(
-                color: palette.muted,
-                fontSize: palette.scaled(11.5),
-                height: 1.2,
-              ),
-            ),
-            for (var i = 0; i < 10; i++)
-              Container(
-                width: palette.scaled(7),
-                height: palette.scaled(12),
-                margin: EdgeInsets.only(right: palette.scaled(1.5)),
-                color: i < filled
-                    ? palette.fg
-                    : palette.muted.withValues(alpha: 0.30),
-              ),
-            Text(
-              ']',
-              style: TextStyle(
-                color: palette.muted,
-                fontSize: palette.scaled(11.5),
-                height: 1.2,
-              ),
-            ),
-            if (_charging)
-              Padding(
-                padding: EdgeInsets.only(left: palette.scaled(7)),
-                child: CustomPaint(
-                  size: const Size(10, 16),
-                  painter: _BoltPainter(color: palette.accent),
-                ),
-              ),
-          ],
+        ValueListenableBuilder<({int level, bool charging})>(
+          valueListenable: _battery,
+          builder: (context, reading, _) => _BatteryMeter(
+            palette: palette,
+            level: reading.level,
+            charging: reading.charging,
+            textStyle: _smallStyle,
+          ),
         ),
+      ],
+    );
+  }
+}
+
+/// Label-free battery bar: bracket glyphs, ten cells, optional charging bolt.
+class _BatteryMeter extends StatelessWidget {
+  const _BatteryMeter({
+    required this.palette,
+    required this.level,
+    required this.charging,
+    required this.textStyle,
+  });
+
+  final Palette palette;
+  final int level;
+  final bool charging;
+  final TextStyle textStyle;
+
+  @override
+  Widget build(BuildContext context) {
+    final filled = (level.clamp(0, 100) / 10).round().clamp(0, 10);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('[', style: textStyle),
+        for (var i = 0; i < 10; i++)
+          Container(
+            width: palette.scaled(7),
+            height: palette.scaled(12),
+            margin: EdgeInsets.only(right: palette.scaled(1.5)),
+            color: i < filled
+                ? palette.fg
+                : palette.muted.withValues(alpha: 0.30),
+          ),
+        Text(']', style: textStyle),
+        if (charging)
+          Padding(
+            padding: EdgeInsets.only(left: palette.scaled(7)),
+            child: CustomPaint(
+              size: const Size(10, 16),
+              painter: _BoltPainter(color: palette.accent),
+            ),
+          ),
       ],
     );
   }
@@ -1001,18 +1117,18 @@ class _TerminalHeaderState extends State<_TerminalHeader>
 
 enum _ActionGlyph { phone, camera, settings }
 
-const Map<int, String> _padAssets = {
-  1: 'assets/icons/arrow_up.png',
-  2: 'assets/icons/arrow_right.png',
-  3: 'assets/icons/arrow_down.png',
-  4: 'assets/icons/arrow_left.png',
-  5: 'assets/icons/enter.png',
+const Map<int, AssetImage> _padAssets = {
+  1: AssetImage('assets/icons/arrow_up.png'),
+  2: AssetImage('assets/icons/arrow_right.png'),
+  3: AssetImage('assets/icons/arrow_down.png'),
+  4: AssetImage('assets/icons/arrow_left.png'),
+  5: AssetImage('assets/icons/enter.png'),
 };
 
-const Map<_ActionGlyph, String> _glyphAssets = {
-  _ActionGlyph.phone: 'assets/icons/phone.png',
-  _ActionGlyph.camera: 'assets/icons/camera.png',
-  _ActionGlyph.settings: 'assets/icons/settings.png',
+const Map<_ActionGlyph, AssetImage> _glyphAssets = {
+  _ActionGlyph.phone: AssetImage('assets/icons/phone.png'),
+  _ActionGlyph.camera: AssetImage('assets/icons/camera.png'),
+  _ActionGlyph.settings: AssetImage('assets/icons/settings.png'),
 };
 
 /// The visual shell shared by the d-pad and action keys: a double-line TUI
@@ -1035,17 +1151,13 @@ class _KeySurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = palette;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 90),
+    return Container(
       width: width,
       height: height,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: pressed ? p.fg : p.fg.withValues(alpha: 0.06),
-        border: Border.all(
-          color: pressed ? p.fg : p.muted,
-          width: 1,
-        ),
+        border: Border.all(color: pressed ? p.fg : p.muted, width: 1),
         borderRadius: BorderRadius.circular(3),
       ),
       child: Container(
@@ -1103,17 +1215,14 @@ class _TerminalActionState extends State<_TerminalAction> {
               height: 1.2,
             ),
           )
-        : ColorFiltered(
-            colorFilter: ColorFilter.mode(
-              _pressed ? p.bg : p.accent,
-              BlendMode.srcIn,
-            ),
-            child: Image.asset(
-              _glyphAssets[widget.glyph]!,
-              width: 24,
-              height: 24,
-              filterQuality: FilterQuality.high,
-            ),
+        : Image(
+            image: _glyphAssets[widget.glyph]!,
+            width: 24,
+            height: 24,
+            color: _pressed ? p.bg : p.accent,
+            colorBlendMode: BlendMode.srcIn,
+            filterQuality: FilterQuality.low,
+            excludeFromSemantics: true,
           );
     final button = GestureDetector(
       onTap: () {
@@ -1181,6 +1290,8 @@ class _FavoriteRow extends StatelessWidget {
             Flexible(
               child: Text(
                 p.label(label),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: selected ? p.selectionFg : p.fg,
                   fontSize: p.scaled(19),
@@ -1248,12 +1359,7 @@ class _NavPad extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _PadButton(
-          palette: palette,
-          arrow: 1,
-          onTap: onUp,
-          repeat: true,
-        ),
+        _PadButton(palette: palette, arrow: 1, onTap: onUp, repeat: true),
         const SizedBox(height: 8),
         _PadButton(
           palette: palette,
@@ -1262,12 +1368,7 @@ class _NavPad extends StatelessWidget {
           actOnRelease: true,
         ),
         const SizedBox(height: 8),
-        _PadButton(
-          palette: palette,
-          arrow: 3,
-          onTap: onDown,
-          repeat: true,
-        ),
+        _PadButton(palette: palette, arrow: 3, onTap: onDown, repeat: true),
         // Keep the page arrows well clear of `down`: a stray press there is
         // easy, and these two are the destructive-feeling keys.
         const SizedBox(height: 48),
@@ -1374,19 +1475,16 @@ class _PadButtonState extends State<_PadButton> {
     // recogniser lose the arena (onTapCancel) and that used to kill the repeat.
     // The outer GestureDetector claims the long press so the page's
     // long-press-to-settings cannot steal it.
-    final icon = ColorFiltered(
-      colorFilter: ColorFilter.mode(
-        _pressed
-            ? (widget.boxed ? p.bg : p.fg)
-            : (widget.boxed ? p.accent : p.muted),
-        BlendMode.srcIn,
-      ),
-      child: Image.asset(
-        _padAssets[widget.arrow]!,
-        width: 24,
-        height: 24,
-        filterQuality: FilterQuality.high,
-      ),
+    final icon = Image(
+      image: _padAssets[widget.arrow]!,
+      width: 24,
+      height: 24,
+      color: _pressed
+          ? (widget.boxed ? p.bg : p.fg)
+          : (widget.boxed ? p.accent : p.muted),
+      colorBlendMode: BlendMode.srcIn,
+      filterQuality: FilterQuality.low,
+      excludeFromSemantics: true,
     );
     final semanticsLabel = switch (widget.arrow) {
       1 => 'up',
@@ -1400,34 +1498,33 @@ class _PadButtonState extends State<_PadButton> {
       button: true,
       label: semanticsLabel,
       child: GestureDetector(
-      onLongPress: () {},
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: (_) => _begin(),
-        onPointerUp: (_) => _end(),
-        onPointerCancel: (_) => _end(cancelled: true),
-        child: widget.boxed
-            ? _KeySurface(
-                palette: p,
-                pressed: _pressed,
-                width: 74,
-                height: 56,
-                child: icon,
-              )
-            : AnimatedContainer(
-                duration: const Duration(milliseconds: 90),
-                width: 74,
-                height: 56,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: _pressed
-                      ? p.fg.withValues(alpha: 0.10)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(3),
+        onLongPress: () {},
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: (_) => _begin(),
+          onPointerUp: (_) => _end(),
+          onPointerCancel: (_) => _end(cancelled: true),
+          child: widget.boxed
+              ? _KeySurface(
+                  palette: p,
+                  pressed: _pressed,
+                  width: 74,
+                  height: 56,
+                  child: icon,
+                )
+              : Container(
+                  width: 74,
+                  height: 56,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _pressed
+                        ? p.fg.withValues(alpha: 0.10)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                  child: icon,
                 ),
-                child: icon,
-              ),
-      ),
+        ),
       ),
     );
   }
@@ -1459,11 +1556,7 @@ class _QuietTapState extends State<_QuietTap> {
       onTapCancel: () => _set(false),
       onTapUp: (_) => _set(false),
       onTap: widget.onTap,
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 90),
-        opacity: _pressed ? 0.4 : 1,
-        child: widget.child,
-      ),
+      child: Opacity(opacity: _pressed ? 0.4 : 1, child: widget.child),
     );
   }
 }
@@ -1493,40 +1586,50 @@ class _AppsPageState extends State<_AppsPage>
     with AutomaticKeepAliveClientMixin {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scroll = ScrollController();
+  final ValueNotifier<int> _selected = ValueNotifier<int>(0);
   final Map<String, GlobalKey> _rowKeys = {};
   final GlobalKey _listKey = GlobalKey();
-  DateTime _lastSync = DateTime.fromMillisecondsSinceEpoch(0);
-  DateTime _suppressSyncUntil = DateTime.fromMillisecondsSinceEpoch(0);
+  int _lastSyncMs = 0;
+  int _suppressSyncUntilMs = 0;
   bool _focused = false;
   bool _suspendSync = false;
   String _query = '';
-  int _selected = 0;
+  List<AppEntry> _filteredApps = const [];
 
   @override
   bool get wantKeepAlive => true;
 
   @override
+  void initState() {
+    super.initState();
+    _filteredApps = widget.apps;
+  }
+
+  @override
   void didUpdateWidget(covariant _AppsPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.apps, widget.apps)) {
-      final packages = widget.apps.map((app) => app.package).toSet();
-      _rowKeys.removeWhere((package, _) => !packages.contains(package));
-    }
+    if (identical(oldWidget.apps, widget.apps)) return;
+    final packages = widget.apps.map((app) => app.package).toSet();
+    _rowKeys.removeWhere((package, _) => !packages.contains(package));
+    _filteredApps = _filter(widget.apps, _query);
   }
 
   @override
   void dispose() {
+    _selected.dispose();
     _controller.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  List<AppEntry> get _filtered {
-    final query = _query.trim().toLowerCase();
-    if (query.isEmpty) return widget.apps;
-    return widget.apps
-        .where((app) => app.label.toLowerCase().contains(query))
-        .toList();
+  /// Filtered app list, cached until the query or the installed apps change.
+  /// The old getter rebuilt a 170-entry list on every scroll-driven frame.
+  List<AppEntry> _filter(List<AppEntry> apps, String rawQuery) {
+    final query = rawQuery.trim().toLowerCase();
+    if (query.isEmpty) return apps;
+    return apps
+        .where((app) => app.search.contains(query))
+        .toList(growable: false);
   }
 
   GlobalKey _rowKey(String package) =>
@@ -1534,11 +1637,10 @@ class _AppsPageState extends State<_AppsPage>
 
   void _move(int delta, List<AppEntry> items) {
     if (items.isEmpty) return;
-    setState(() {
-      _selected = (_selected + delta) % items.length;
-      if (_selected < 0) _selected += items.length;
-    });
-    final key = _rowKey(items[_selected].package);
+    final current = _selected.value.clamp(0, items.length - 1);
+    final next = (current + delta) % items.length;
+    _selected.value = next < 0 ? next + items.length : next;
+    final key = _rowKey(items[_selected.value].package);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final context = key.currentContext;
       if (context == null) return;
@@ -1549,8 +1651,7 @@ class _AppsPageState extends State<_AppsPage>
       final scrollable = Scrollable.maybeOf(context);
       if (renderObject == null || scrollable == null) return;
       _suspendSync = true;
-      _suppressSyncUntil =
-          DateTime.now().add(const Duration(milliseconds: 400));
+      _suppressSyncUntilMs = DateTime.now().millisecondsSinceEpoch + 400;
       scrollable.position
           .ensureVisible(
             renderObject,
@@ -1583,22 +1684,21 @@ class _AppsPageState extends State<_AppsPage>
         bestIndex = i;
       }
     }
-    if (bestIndex >= 0 && bestIndex != _selected) {
-      setState(() => _selected = bestIndex);
+    final current = _selected.value.clamp(0, items.length - 1);
+    if (bestIndex >= 0 && bestIndex != current) {
+      _selected.value = bestIndex;
     }
   }
 
   bool _onScroll(ScrollNotification notification, List<AppEntry> items) {
     if (_suspendSync) return false;
-    final now = DateTime.now();
-    if (now.isBefore(_suppressSyncUntil)) return false;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    if (nowMs < _suppressSyncUntilMs) return false;
     if (notification is ScrollUpdateNotification &&
         notification.dragDetails != null) {
       // ~16 Hz is plenty for a cursor following a drag.
-      if (now.difference(_lastSync) < const Duration(milliseconds: 60)) {
-        return false;
-      }
-      _lastSync = now;
+      if (nowMs - _lastSyncMs < 60) return false;
+      _lastSyncMs = nowMs;
       _syncSelectionToViewport(items);
     } else if (notification is ScrollEndNotification) {
       _syncSelectionToViewport(items);
@@ -1611,9 +1711,10 @@ class _AppsPageState extends State<_AppsPage>
   void _applyQuery(String value) {
     setState(() {
       _query = value;
-      _selected = 0;
+      _filteredApps = _filter(widget.apps, value);
     });
-    _suppressSyncUntil = DateTime.now().add(const Duration(milliseconds: 300));
+    _selected.value = 0;
+    _suppressSyncUntilMs = DateTime.now().millisecondsSinceEpoch + 300;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) _scroll.jumpTo(0);
     });
@@ -1621,7 +1722,7 @@ class _AppsPageState extends State<_AppsPage>
 
   void _enter(List<AppEntry> items) {
     if (items.isEmpty) return;
-    final index = _selected.clamp(0, items.length - 1);
+    final index = _selected.value.clamp(0, items.length - 1);
     widget.onLaunch(items[index].package);
   }
 
@@ -1629,8 +1730,7 @@ class _AppsPageState extends State<_AppsPage>
   Widget build(BuildContext context) {
     super.build(context);
     final p = widget.palette;
-    final apps = _filtered;
-    final selected = apps.isEmpty ? 0 : _selected.clamp(0, apps.length - 1);
+    final apps = _filteredApps;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 30),
@@ -1644,10 +1744,7 @@ class _AppsPageState extends State<_AppsPage>
                 height: 52,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 decoration: BoxDecoration(
-                  border: Border.all(
-                    color: _focused ? p.fg : p.line,
-                    width: 1,
-                  ),
+                  border: Border.all(color: _focused ? p.fg : p.line, width: 1),
                   borderRadius: BorderRadius.circular(2),
                 ),
                 child: Row(
@@ -1711,84 +1808,99 @@ class _AppsPageState extends State<_AppsPage>
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
-                    child: !widget.loaded
-                        ? const SizedBox.shrink()
-                        : apps.isEmpty
-                            ? Align(
-                                alignment: Alignment.topLeft,
-                                child: Padding(
-                                  padding: const EdgeInsets.only(top: 10),
-                                  child: Text(
-                                    'no matches',
-                                    style: TextStyle(
-                                      color: p.muted,
-                                      fontSize: p.scaled(15),
-                                      height: 1.2,
-                                    ),
-                                  ),
+                    // The pad and search field do not depend on the cursor;
+                    // only this list has to rebuild when the selection moves.
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: _selected,
+                      builder: (context, rawSelected, _) {
+                        final selected = apps.isEmpty
+                            ? 0
+                            : rawSelected.clamp(0, apps.length - 1);
+                        if (!widget.loaded) {
+                          return const SizedBox.shrink();
+                        }
+                        if (apps.isEmpty) {
+                          return Align(
+                            alignment: Alignment.topLeft,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Text(
+                                'no matches',
+                                style: TextStyle(
+                                  color: p.muted,
+                                  fontSize: p.scaled(15),
+                                  height: 1.2,
                                 ),
-                              )
-                            : NotificationListener<ScrollNotification>(
-                                onNotification: (n) => _onScroll(n, apps),
-                                child: ListView.builder(
-                                key: _listKey,
-                                controller: _scroll,
-                                padding:
-                                    const EdgeInsets.only(top: 4, bottom: 24),
-                                itemCount: apps.length,
-                                itemBuilder: (context, index) {
-                                  final app = apps[index];
-                                  final isSelected = index == selected;
-                                  final showHeader = index == 0 ||
-                                      app.label[0].toUpperCase() !=
-                                          apps[index - 1]
-                                              .label[0]
-                                              .toUpperCase();
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      if (showHeader)
-                                        Padding(
-                                          padding: EdgeInsets.only(
-                                            top: index == 0 ? 0 : 16,
-                                            bottom: 4,
-                                          ),
-                                          child: Text(
-                                            '[${app.label[0].toUpperCase()}]',
-                                            style: TextStyle(
-                                              color: p.muted,
-                                              fontSize: p.scaled(11),
-                                              letterSpacing: 1,
-                                              height: 1.2,
-                                            ),
-                                          ),
-                                        ),
-                                      Container(
-                                        key: _rowKey(app.package),
-                                        color: isSelected
-                                            ? p.selectionBg
-                                            : Colors.transparent,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 1,
-                                        ),
-                                        child: Text(
-                                          p.label(app.label),
-                                          style: TextStyle(
-                                            color: isSelected
-                                                ? p.selectionFg
-                                                : p.fg,
-                                            fontSize: p.scaled(15),
-                                            height: 1.2,
-                                          ),
+                              ),
+                            ),
+                          );
+                        }
+                        return NotificationListener<ScrollNotification>(
+                          onNotification: (n) => _onScroll(n, apps),
+                          child: ListView.builder(
+                            key: _listKey,
+                            controller: _scroll,
+                            padding: const EdgeInsets.only(top: 4, bottom: 24),
+                            // Text rows do not need per-row keep-alive or
+                            // layers; this is a launcher list, not a feed.
+                            addAutomaticKeepAlives: false,
+                            addRepaintBoundaries: false,
+                            itemCount: apps.length,
+                            itemBuilder: (context, index) {
+                              final app = apps[index];
+                              final isSelected = index == selected;
+                              final showHeader =
+                                  index == 0 ||
+                                  app.label[0].toUpperCase() !=
+                                      apps[index - 1].label[0].toUpperCase();
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (showHeader)
+                                    Padding(
+                                      padding: EdgeInsets.only(
+                                        top: index == 0 ? 0 : 16,
+                                        bottom: 4,
+                                      ),
+                                      child: Text(
+                                        '[${app.label[0].toUpperCase()}]',
+                                        style: TextStyle(
+                                          color: p.muted,
+                                          fontSize: p.scaled(11),
+                                          letterSpacing: 1,
+                                          height: 1.2,
                                         ),
                                       ),
-                                    ],
-                                  );
-                                },
-                              ),
-                              ),
+                                    ),
+                                  Container(
+                                    key: _rowKey(app.package),
+                                    color: isSelected
+                                        ? p.selectionBg
+                                        : Colors.transparent,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 1,
+                                    ),
+                                    child: Text(
+                                      p.label(app.label),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: isSelected
+                                            ? p.selectionFg
+                                            : p.fg,
+                                        fontSize: p.scaled(15),
+                                        height: 1.2,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        );
+                      },
+                    ),
                   ),
                   const SizedBox(width: 14),
                   Align(
@@ -2026,10 +2138,7 @@ class _Choice extends StatelessWidget {
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
         decoration: BoxDecoration(
-          border: Border.all(
-            color: selected ? p.fg : p.line,
-            width: 1,
-          ),
+          border: Border.all(color: selected ? p.fg : p.line, width: 1),
           borderRadius: BorderRadius.circular(2),
         ),
         child: Text(
@@ -2104,17 +2213,17 @@ class FavoritesEditor extends StatefulWidget {
 }
 
 class _FavoritesEditorState extends State<FavoritesEditor> {
-  late final List<String> _selected = [...widget.selected];
+  // A set literal is a LinkedHashSet, so contains() is O(1) and the insertion
+  // order (the favourites order) is preserved when it is returned.
+  late final Set<String> _selected = {...widget.selected};
 
   void _toggle(String package) {
     setState(() {
-      if (_selected.contains(package)) {
-        _selected.remove(package);
-      } else {
-        _selected.add(package);
-      }
+      if (!_selected.remove(package)) _selected.add(package);
     });
   }
+
+  void _done() => Navigator.of(context).pop(_selected.toList());
 
   @override
   Widget build(BuildContext context) {
@@ -2128,7 +2237,7 @@ class _FavoritesEditorState extends State<FavoritesEditor> {
         titleSpacing: 0,
         leadingWidth: 64,
         leading: GestureDetector(
-          onTap: () => Navigator.of(context).pop(_selected),
+          onTap: _done,
           child: Padding(
             padding: const EdgeInsets.only(left: 20),
             child: Align(
@@ -2151,16 +2260,15 @@ class _FavoritesEditorState extends State<FavoritesEditor> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(_selected),
-            child: Text(
-              'done',
-              style: TextStyle(color: p.fg, fontSize: 14),
-            ),
+            onPressed: _done,
+            child: Text('done', style: TextStyle(color: p.fg, fontSize: 14)),
           ),
         ],
       ),
       body: ListView.builder(
         padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 8),
+        addAutomaticKeepAlives: false,
+        addRepaintBoundaries: false,
         itemCount: widget.apps.length,
         itemBuilder: (context, index) {
           final app = widget.apps[index];

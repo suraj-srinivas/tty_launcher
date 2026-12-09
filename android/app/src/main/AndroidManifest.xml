@@ -6,6 +6,11 @@
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:fullBackupContent="false">
+        <!-- Text-only UI: Impeller's Vulkan swapchain measured ~30 MB more
+             graphics RAM than Skia on the S24 with no visible benefit here. -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -114,6 +114,11 @@ On this device the user has also added Messages and Settings.
 - A launcher cannot restyle One UI's keyguard; the generated wallpaper only
   paints the background behind Samsung's clock.
 - Clock and battery poll stop while backgrounded; app-list reloads are throttled
-  to 15 s.
+  to 15 s and start after the first frame. Cursor moves rebuild only the list
+  rows; the clock sits behind a repaint boundary and only rebuilds the text that
+  changed. Keycaps invert instantly and the wallpaper bitmap is recycled.
+- The build opts out of Impeller. On the S24 that measured ~25–30 MB less
+  graphics RAM for this text-only UI (`dumpsys meminfo`), with no visible
+  smoothness cost.
 - `test/preview_test.dart` renders the UI offscreen at 360×780 and writes PNGs to
   `/tmp/opencode/previews/` when the phone is not connected.
