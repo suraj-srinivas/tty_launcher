@@ -106,27 +106,24 @@ the application id casually — it looks like a new app and resets both.
 
 ### Screen 1 — favourites
 
-- Centred header: 24 h clock with seconds (34 sp), short date (`Tue 08 Dec
-  2026`, 11.5 sp), and a **label-free battery bar** (cells only). While charging,
-  a painted lightning bolt appears in the preset accent. Polled every 5 s.
-- Seeded favourites (user-editable): Calendar, WhatsApp, Maps, Gmail, Spotify,
-  Gemini, Claude, CloudAI. 17 sp, 9 dp gaps (DOS: 7 dp at 1.05 scale), 20 dp left
-  margin. Rows are **not tappable**.
-- Selection: inverse video by default; **Solarized uses blue** and
-  **Ubuntu orange** (`selectionBg`/`selectionFg`). The preset prompt glyph
-  (`>`, `»`, `$`, `λ`) appears only on the selected row; an invisible copy
-  reserves its width so labels never shift.
-- Right-hand pad: 74×56 keycaps with Lucide 24 px icons — `up`, `enter`, `down`,
-  and a single `right` arrow. The whole column is **bottom-anchored** in the
-  content area, so the direction keys sit at thumb height. The page arrow is
-  **48 dp below `down`** and has a matching 48 dp spacer below it, placing it
-  midway between `down` and the phone/camera row. `up`/`down` fire immediately, auto-repeat while held (350 ms
-  delay, then 110 ms). `enter` and page arrows fire on release. The page arrows
-  are **unboxed** and drawn in `muted` (not the accent) so they read as secondary
-  controls; pressing shows a faint 10% foreground wash. Haptics: selection click
-  per initial step, light impact for enter/actions.
-- Bottom: icon keycaps **phone** and **camera** (118×52 dp). Missing dialer/camera
-  falls back to opening the apps page.
+- Centred header: 24 h clock with seconds (56 sp, bold), short date (`Wed 09
+  Dec 2026`, 14 sp), and the battery bar plus percentage (14 sp). While
+  charging, a painted lightning bolt appears in the preset accent. Polled every
+  5 s.
+- Favourites live in a **boxed terminal card**: `surface` fill, 1 dp `line`
+  border, 10 dp radius, 18/20 dp padding. A prompt line (`$ ls ~/apps`; the
+  preset prompt replaces `$`) sits above the list. Rows are 16 sp at 1.6 line
+  height; the Ubuntu preset lowercases app labels. The selected row is `> app`
+  in accent bold with a blinking block cursor, idle rows have a leading space.
+  Rows are **not tappable**.
+- The card and pad sit directly under the header; the pad is bottom-aligned with
+  the card, and the empty space falls above the bottom keys. Home pad: 62×60
+  keycaps, 12 dp gaps, Lucide 26 px icons; `enter` has an accent border. The page
+  `right` key is boxed and **20 dp below `down`**. `up`/`down` fire on press and
+  auto-repeat (350 ms, then 110 ms); `enter`/page keys fire on release. Haptics:
+  selection click per initial step, light impact for enter/actions.
+- Bottom: icon keycaps **phone** and **camera** (150×60 dp). Missing
+  dialer/camera falls back to opening the apps page.
 - Long-press anywhere opens settings. Swipe gestures do nothing.
 
 ### Screen 2 — apps
@@ -143,7 +140,8 @@ the application id casually — it looks like a new app and resets both.
 - Alphabetical list, `[A]` headers (10 sp), rows 15 sp with 1 dp vertical padding.
   Rows are **not tappable**; the pad moves the inverse cursor and `enter`
   launches. `up`/`down` auto-repeat as above.
-- Pad has `up`, `enter`, `down`, then a single `left` arrow. While the keyboard
+- Pad has `up`, `enter`, `down`, then a single `left` arrow (74×56, 24 px
+  icons; the left arrow is unboxed/muted, 48 dp below `down`). While the keyboard
   is up the whole pad lifts by the inset beyond a 190 dp clearance (≈110 dp for
   the S24's ~300 dp keyboard), so `up`, `enter` and `down` stay fully visible and
   tappable. The lift drops back to zero when the keyboard hides.
@@ -171,16 +169,17 @@ All UI is `lib/main.dart` (~1.95k lines, one file):
 
 | Symbol | Role |
 |---|---|
-| `TerminalStyle` | A preset: id/label, bg/fg/muted/line/surface/accent, optional `selectionBg`/`selectionFg`, font family, prompt glyph, type `scale`, row `gap`, `crt`, `uppercase`. `TerminalStyle.all` drives the picker; `byId` aliases legacy `vt220` → `dos` |
+| `TerminalStyle` | A preset: id/label, bg/fg/muted/line/surface/accent, optional `selectionBg`/`selectionFg`, font family, prompt glyph, type `scale`, `crt`, `uppercase`/`lowercase`. `TerminalStyle.all` drives the picker; `byId` aliases legacy `vt220` → `dos` |
 | `Palette` | Paper (light) colours or the active preset; resolves `accent`, `selectionBg/Fg`, applies `scaled()` and `label()` |
 | `MinimalApp` / `_MinimalAppState` | `MaterialApp`; loads `light` + `terminal_style`, applies the preset font, wraps the tree in `_Scanlines` for CRT presets |
 | `Launcher` / `_LauncherState` | App list, favourites (cached rows + package→entry map), page index, home cursor (`ValueNotifier`), settings callbacks. **No per-second state** |
 | `_TerminalHeader` | Stateful, lifecycle-aware: owns the 1 s clock and 5 s battery poll; stops on pause, restarts on resume. Sits behind a `RepaintBoundary` |
-| `_HomePage` | Header + favourites + `_NavPad` + phone/camera keycaps; `ValueListenableBuilder` rebuilds only the rows on a cursor move |
-| `_FavoriteRow` | Inverse row; prompt only when selected |
-| `_NavPad` / `_PadButton` | Five-button column (up/enter/down + optional left/right); repeat and release-to-act logic; Lucide icons |
-| `_KeySurface` | Shared keycap shell: double TUI frame, 6% foreground wash, inverts to solid on press |
-| `_TerminalAction` | Icon keycap (phone/camera/settings) using `_KeySurface`; 24 px Lucide asset tinted to the accent |
+| `_HomePage` | Header + boxed `_FavoriteCard` + `_NavPad` + phone/camera keycaps; the cursor `ValueNotifier` rebuilds only the card rows |
+| `_FavoriteCard` / `_FavoriteRow` | Terminal panel with the `ls ~/apps` prompt; selected row is accent `> app` with a `_BlinkingCursor` |
+| `_BlinkingCursor` | 1 Hz block cursor; `RepaintBoundary`-isolated, stops on pause and when the card is disposed |
+| `_NavPad` / `_PadButton` | Control column (up/enter/down + optional left/right); repeat and release-to-act logic; geometry configurable (62×60 home, 74×56 apps) |
+| `_KeySurface` | Shared keycap shell: single 1 px frame, 8 dp radius, 6% foreground wash; pressed = 14% wash; optional accent border for enter |
+| `_TerminalAction` | Icon keycap (phone/camera/settings) using `_KeySurface`; 24 px Lucide asset tinted to the accent; optional height (60 dp home, 52 dp apps) |
 | `_ActionGlyph` / `_padAssets` | Enum→asset mapping for the eight PNG masks |
 | `_AppsPage` / `_AppsPageState` | Inline search + selectable app list + pad + settings icon; cached filter, scroll-sync and key map |
 | `SettingsSheet`, `_Choice`, `_SheetRow` | Fixed 3×2 style grid, lock wallpaper, favourites editor, home-app shortcut |
@@ -226,27 +225,31 @@ entries (Messages, Settings) from the user editing them — data, not code.
 |---|---|---|---|---|---|
 | `green` | `#000` / `#33FF33` | JetBrains Mono | `>` | inverse | CRT scanlines |
 | `amber` | `#000` / `#FFB000` | IBM Plex Mono | `»` | inverse | CRT scanlines |
-| `dos` | `#080808` / `#E8E8E8` | VT323 | `>` | inverse | 1.05 scale, 7 dp gap, uppercase, scanlines |
+| `dos` | `#080808` / `#E8E8E8` | VT323 | `>` | inverse | 1.05 scale, uppercase, scanlines |
 | `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` | blue `#268BD2` + base03 | blue accent |
-| `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | orange `#E95420` + aubergine | orange accent |
+| `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | orange `#E95420` + aubergine | orange accent, lowercase listing |
 | `paper` | `#F4F2ED` / `#121211` | JetBrains Mono | — | inverse | light mode |
 
-Typography: clock 34 sp; date/battery 11.5 sp; favourites 17 sp, 9 dp gaps (DOS
-7 dp at 1.05); apps 15 sp, 1 dp vertical padding; headers 10 sp; 20 dp side
-padding.
+The **selection** column is the apps-list cursor. The home card uses accent text
+plus a blinking block cursor instead.
+
+Typography: clock 56 sp bold; date/battery 14 sp; home rows 16 sp at 1.6 line
+height; apps 15 sp, 1 dp vertical padding; headers 10 sp; 16 dp home side
+padding, 30 dp on the apps page.
 
 Icons: **Lucide** (ISC) PNG masks in `assets/icons/`, rasterised at 96 px and
 tinted with `ColorFilter.mode(..., BlendMode.srcIn)`; see
-`assets/icons/NOTICE.md`. Sizes: 24 px on keycaps. Do not hand-draw new glyphs;
-add an asset from the same set so the 2 px line weight stays consistent.
+`assets/icons/NOTICE.md`. Sizes: 26 px on home keys, 24 px on apps keys. Do not
+hand-draw new glyphs; add an asset from the same set so the 2 px line weight
+stays consistent.
 
-Keycaps: 74×56 for the pad, 118×52 for phone/camera, 88×52 for settings. The pad
-column is bottom-anchored; the page arrow has 48 dp above and below it (midway to
-the action row) and is unboxed/muted. Shell =
-1 dp outer frame in `muted`, 1 dp inner frame in `line`, 6% foreground wash;
-pressed = solid `fg` with `bg` content. Enter and page arrows fire on release;
-up/down fire on press and repeat. Every key claims `onLongPress` so the page's
-long-press-to-settings cannot fire mid-press. Haptics are in `_begin`/`_end`.
+Keycaps: 62×60 on home, 74×56 on apps, 150×60 for phone/camera, 88×52 for the
+apps settings key. Shell = 1 px frame in `muted` (or `accent` for enter), 8 dp
+radius, 6% foreground wash; pressed = 14% wash. The home page key is boxed and
+20 dp below `down`; the apps back key is unboxed/muted 48 dp below `down`. Enter
+and page keys fire on release; up/down fire on press and repeat. Every key
+claims `onLongPress` so the page's long-press-to-settings cannot fire mid-press.
+Haptics are in `_begin`/`_end`.
 
 Paper mode uses `Palette.accent` (dark) — never use `style.accent` directly, or
 white icons vanish on cream.
@@ -340,6 +343,13 @@ for font loading and `toImage`; the SDK font path is resolved from `FLUTTER_ROOT
   rows. The apps-page cursor does the same for its list, so the search field,
   pad and keycaps are not rebuilt on every move.
 - The header stops its timer on `inactive`/`paused`, restarts on `resumed`.
+- The home block cursor has its own 1 Hz timer. Only the selected row owns one,
+  it is wrapped in a `RepaintBoundary`, and it stops on pause and when the home
+  page is disposed. Keep the blink isolated; do not animate the card or pad.
+- The terminal card is a plain `surface`/`line` box with a scroll view; keycaps
+  use a single frame (no extra layer). The apps page pad geometry is unchanged
+  (74×56, 48 dp page gap, 48 dp bottom pad) so the keyboard-clearance calculation
+  still applies.
 - Battery poll is 5 s and only updates the notifier when level or charging
   changed.
 - `getApps` is throttled to once per 15 s (startup and long resumes refresh); the
@@ -372,6 +382,8 @@ for font loading and `toImage`; the SDK font path is resolved from `FLUTTER_ROOT
 ## 12. Known rough edges / plausible next steps
 
 - No rename UI: `label_overrides` is seeded but not editable in-app.
+- The home card scrolls when there are more favourites than fit; the pad cursor
+  does not auto-scroll it (the seeded/user list is ~11 and fits).
 - Favourites editor is still a tappable list (settings context).
 - Search matches app labels only (no contacts/settings providers).
 - Lock wallpaper is static; re-apply after changing preset.

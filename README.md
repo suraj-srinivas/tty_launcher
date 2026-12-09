@@ -21,21 +21,22 @@ app list. Control keys carry minimal [Lucide](https://lucide.dev) line icons.
 
 ## How it works
 
-- **Screen 1** — 24 h clock with seconds, date, and a label-free battery bar (a
-  lightning bolt appears while charging). Below it, the favourites. Nothing in
-  the list is tappable: the right-hand pad moves an inverse-video cursor and
-  `enter` launches. `up`/`down` auto-repeat while held. The pad sits low in the
-  content area for thumb reach; the page arrow is 48 dp below `down` (and 48 dp
-  above the bottom row), has no keycap frame, and is drawn muted, so it reads as a
-  secondary control. The pad has a single `right` arrow to open the apps screen.
+- **Screen 1** — a large 24 h clock with seconds, date, and battery bar with
+  percentage (a lightning bolt appears while charging). Below it, a boxed
+  terminal card with a `$ ls ~/apps` prompt and the favourites. Nothing in the
+  list is tappable: the right-hand pad moves a `>` accent cursor and a blinking
+  block cursor, and `enter` launches. `up`/`down` auto-repeat while held. The card
+  and pad sit under the header; the pad is bottom-aligned with the card. The home
+  page arrow is a boxed `right` key 20 dp below `down`.
 - **Screen 2** — a boxed inline search and the alphabetical app list, driven by
   the same pad (single `left` arrow to go back). The whole search box focuses the
   field; the `x` has a 44 dp target, and tapping outside the box dismisses the
   keyboard. Typing filters live; dragging the list carries the cursor with it so
   it never leaves the screen. While the keyboard is up the pad lifts so `up`,
   `enter` and `down` stay tappable. Leaving the screen clears the search.
-- **Bottom keys** — phone, camera and settings are icon keycaps, not text. A
-  missing dialer/camera opens the apps screen instead.
+- **Bottom keys** — phone and camera are wide icon keycaps, not text; settings
+  is an icon keycap on screen 2. A missing dialer/camera opens the apps screen
+  instead.
 - **Settings** (long-press anywhere) — preset picker, lock-screen wallpaper,
   favourites editor, shortcut to the system Home-app setting.
 - Page swipes, list taps and the old swipe-up search are disabled by design.
@@ -56,8 +57,11 @@ app list. Control keys carry minimal [Lucide](https://lucide.dev) line icons.
 | `amber` | `#FFB000` on black, scanlines | IBM Plex Mono | `»` | inverse |
 | `dos` | `#E8E8E8` on `#080808`, scanlines | VT323 | `>` | inverse; uppercase listing |
 | `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` | blue `#268BD2` |
-| `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | orange `#E95420` |
+| `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | orange `#E95420`; lowercase listing |
 | `paper` | `#F4F2ED` / `#121211` | JetBrains Mono | — | inverse (light mode) |
+
+The **selection** column describes the apps-list cursor; the home card instead
+uses accent text plus a blinking block cursor.
 
 Fonts and Lucide icon masks are bundled under `assets/` with their licences
 (`assets/fonts/`, `assets/icons/NOTICE.md`).
@@ -119,7 +123,9 @@ On this device the user has also added Messages and Settings.
 - Clock and battery poll stop while backgrounded; app-list reloads are throttled
   to 15 s and start after the first frame. Cursor moves rebuild only the list
   rows; the clock sits behind a repaint boundary and only rebuilds the text that
-  changed. Keycaps invert instantly and the wallpaper bitmap is recycled.
+  changed. The home block cursor blinks at 1 Hz in its own repaint boundary and
+  stops when paused. Keycaps brighten instantly and the wallpaper bitmap is
+  recycled.
 - The build opts out of Impeller. On the S24 that measured ~25–30 MB less
   graphics RAM for this text-only UI (`dumpsys meminfo`), with no visible
   smoothness cost.

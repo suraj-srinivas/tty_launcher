@@ -85,9 +85,9 @@ class TerminalStyle {
     required this.font,
     required this.prompt,
     this.scale = 1.0,
-    this.gap = 9.0,
     this.crt = false,
     this.uppercase = false,
+    this.lowercase = false,
     this.selectionBg,
     this.selectionFg,
   });
@@ -112,14 +112,14 @@ class TerminalStyle {
   /// Type scale, for fonts with different metrics (VT323 is narrow and small).
   final double scale;
 
-  /// Vertical gap between favourite rows, in dp.
-  final double gap;
-
   /// Draw faint CRT scanlines for the phosphor styles.
   final bool crt;
 
   /// Render app labels in caps, like a DOS directory listing.
   final bool uppercase;
+
+  /// Render app labels in lower case, like an `ls` listing.
+  final bool lowercase;
 
   /// Optional inverse-video replacement (Solarized blue, Ubuntu orange).
   final Color? selectionBg;
@@ -165,7 +165,6 @@ class TerminalStyle {
     font: 'VT323',
     prompt: '>',
     scale: 1.05,
-    gap: 7,
     crt: true,
     uppercase: true,
   );
@@ -190,12 +189,13 @@ class TerminalStyle {
     label: 'ubuntu',
     bg: Color(0xFF300A24),
     fg: Color(0xFFEEEEEC),
-    muted: Color(0xFFAF9DA8),
-    line: Color(0xFF4A2540),
-    surface: Color(0xFF24081B),
+    muted: Color(0xFFB39AAB),
+    line: Color(0xFF5E2750),
+    surface: Color(0xFF1E0716),
     accent: Color(0xFFE95420),
     font: 'UbuntuMono',
     prompt: '\$',
+    lowercase: true,
     selectionBg: Color(0xFFE95420),
     selectionFg: Color(0xFF300A24),
   );
@@ -228,6 +228,10 @@ class Palette {
   /// foreground in light mode (otherwise a white DOS accent vanishes on cream).
   Color get accent => light ? const Color(0xFF121211) : style.accent;
 
+  /// Softer secondary colour for the header date and battery.
+  Color get headerMuted =>
+      light ? muted : Color.alphaBlend(fg.withValues(alpha: 0.35), muted);
+
   /// Cursor colours; preset-specific where inverse video would be too harsh.
   Color get selectionBg => light ? fg : (style.selectionBg ?? style.fg);
   Color get selectionFg => light ? bg : (style.selectionFg ?? style.bg);
@@ -235,9 +239,13 @@ class Palette {
   /// Type size for the active style's font metrics.
   double scaled(double size) => light ? size : size * style.scale;
 
-  /// Style-aware label rendering (DOS listings are uppercase).
-  String label(String value) =>
-      !light && style.uppercase ? value.toUpperCase() : value;
+  /// Style-aware label rendering (DOS uppercase, Ubuntu lowercase).
+  String label(String value) {
+    if (light) return value;
+    if (style.uppercase) return value.toUpperCase();
+    if (style.lowercase) return value.toLowerCase();
+    return value;
+  }
 }
 
 class MinimalApp extends StatefulWidget {
@@ -827,61 +835,55 @@ class _HomePage extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onLongPress: onSettings,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 78),
+              const SizedBox(height: 56),
               Center(
                 // The clock ticks every second. A repaint boundary keeps that
-                // tick from re-painting the favourites, pad, keycaps and
-                // scanlines behind it.
+                // tick out of the card, pad and bottom keys.
                 child: RepaintBoundary(
                   child: _TerminalHeader(palette: palette),
                 ),
               ),
+              const SizedBox(height: 20),
               Expanded(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      // Only the cursor row subtree rebuilds when the pad is
-                      // pressed; the header and keycaps stay put.
-                      child: ValueListenableBuilder<int>(
-                        valueListenable: selected,
-                        builder: (context, rawIndex, _) {
-                          final index = favorites.isEmpty
-                              ? 0
-                              : rawIndex.clamp(0, favorites.length - 1);
-                          return SingleChildScrollView(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                for (var i = 0; i < favorites.length; i++)
-                                  _FavoriteRow(
-                                    palette: palette,
-                                    label: favorites[i].label,
-                                    selected: i == index,
-                                    last: i == favorites.length - 1,
-                                  ),
-                              ],
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return Align(
+                      alignment: Alignment.topCenter,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: _FavoriteCard(
+                              palette: palette,
+                              favorites: favorites,
+                              selected: selected,
+                              maxHeight: constraints.maxHeight,
                             ),
-                          );
-                        },
+                          ),
+                          const SizedBox(width: 12),
+                          _NavPad(
+                            palette: palette,
+                            onUp: onUp,
+                            onEnter: onEnter,
+                            onDown: onDown,
+                            onRight: onRight,
+                            keyWidth: 62,
+                            keyHeight: 60,
+                            iconSize: 26,
+                            gap: 12,
+                            pageGap: 20,
+                            boxPageKey: true,
+                            bottomPad: 0,
+                            emphasizeEnter: true,
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(width: 14),
-                    Align(
-                      alignment: Alignment.bottomRight,
-                      child: _NavPad(
-                        palette: palette,
-                        onUp: onUp,
-                        onEnter: onEnter,
-                        onDown: onDown,
-                        onRight: onRight,
-                      ),
-                    ),
-                  ],
+                    );
+                  },
                 ),
               ),
               Row(
@@ -891,17 +893,21 @@ class _HomePage extends StatelessWidget {
                     palette: palette,
                     label: 'phone',
                     glyph: _ActionGlyph.phone,
+                    width: 150,
+                    height: 60,
                     onTap: onPhone,
                   ),
                   _TerminalAction(
                     palette: palette,
                     label: 'camera',
                     glyph: _ActionGlyph.camera,
+                    width: 150,
+                    height: 60,
                     onTap: onCamera,
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 16),
             ],
           ),
         ),
@@ -971,15 +977,15 @@ class _TerminalHeaderState extends State<_TerminalHeader>
     final p = widget.palette;
     _timeStyle = TextStyle(
       color: p.fg,
-      fontSize: p.scaled(34),
-      fontWeight: FontWeight.w400,
+      fontSize: p.scaled(56),
+      fontWeight: FontWeight.w700,
       letterSpacing: 0,
-      height: 1.0,
+      height: 1.1,
     );
     _smallStyle = TextStyle(
-      color: p.muted,
-      fontSize: p.scaled(11.5),
-      height: 1.2,
+      color: p.headerMuted,
+      fontSize: p.scaled(14),
+      height: 1.25,
     );
   }
 
@@ -1064,12 +1070,12 @@ class _TerminalHeaderState extends State<_TerminalHeader>
           valueListenable: _time,
           builder: (context, value, _) => Text(value, style: _timeStyle),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         ValueListenableBuilder<String>(
           valueListenable: _date,
           builder: (context, value, _) => Text(value, style: _smallStyle),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         ValueListenableBuilder<({int level, bool charging})>(
           valueListenable: _battery,
           builder: (context, reading, _) => _BatteryMeter(
@@ -1115,6 +1121,7 @@ class _BatteryMeter extends StatelessWidget {
                 : palette.muted.withValues(alpha: 0.30),
           ),
         Text(']', style: textStyle),
+        Text(' ${level.clamp(0, 100)}%', style: textStyle),
         if (charging)
           Padding(
             padding: EdgeInsets.only(left: palette.scaled(7)),
@@ -1144,8 +1151,8 @@ const Map<_ActionGlyph, AssetImage> _glyphAssets = {
   _ActionGlyph.settings: AssetImage('assets/icons/settings.png'),
 };
 
-/// The visual shell shared by the d-pad and action keys: a double-line TUI
-/// frame on a faint foreground wash, inverting to solid on press.
+/// The shared keycap shell: a single rounded frame on a faint foreground wash,
+/// brightening on press. [emphasized] is used by the enter key.
 class _KeySurface extends StatelessWidget {
   const _KeySurface({
     required this.palette,
@@ -1153,6 +1160,7 @@ class _KeySurface extends StatelessWidget {
     required this.width,
     required this.height,
     required this.child,
+    this.emphasized = false,
   });
 
   final Palette palette;
@@ -1160,6 +1168,7 @@ class _KeySurface extends StatelessWidget {
   final double width;
   final double height;
   final Widget child;
+  final bool emphasized;
 
   @override
   Widget build(BuildContext context) {
@@ -1167,23 +1176,16 @@ class _KeySurface extends StatelessWidget {
     return Container(
       width: width,
       height: height,
-      padding: const EdgeInsets.all(4),
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: pressed ? p.fg : p.fg.withValues(alpha: 0.06),
-        border: Border.all(color: pressed ? p.fg : p.muted, width: 1),
-        borderRadius: BorderRadius.circular(3),
-      ),
-      child: Container(
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: pressed ? p.bg.withValues(alpha: 0.55) : p.line,
-            width: 1,
-          ),
-          borderRadius: BorderRadius.circular(2),
+        color: p.fg.withValues(alpha: pressed ? 0.14 : 0.06),
+        border: Border.all(
+          color: emphasized ? p.accent : p.muted.withValues(alpha: 0.55),
+          width: 1,
         ),
-        child: child,
+        borderRadius: BorderRadius.circular(8),
       ),
+      child: child,
     );
   }
 }
@@ -1195,6 +1197,7 @@ class _TerminalAction extends StatefulWidget {
     required this.onTap,
     this.glyph,
     this.width = 118,
+    this.height = 52,
   });
 
   final Palette palette;
@@ -1202,6 +1205,7 @@ class _TerminalAction extends StatefulWidget {
   final VoidCallback onTap;
   final _ActionGlyph? glyph;
   final double width;
+  final double height;
 
   @override
   State<_TerminalAction> createState() => _TerminalActionState();
@@ -1222,7 +1226,7 @@ class _TerminalActionState extends State<_TerminalAction> {
         ? Text(
             p.label(widget.label),
             style: TextStyle(
-              color: _pressed ? p.bg : p.fg,
+              color: p.fg,
               fontSize: p.scaled(15),
               letterSpacing: 0.5,
               height: 1.2,
@@ -1232,7 +1236,7 @@ class _TerminalActionState extends State<_TerminalAction> {
             image: _glyphAssets[widget.glyph]!,
             width: 24,
             height: 24,
-            color: _pressed ? p.bg : p.accent,
+            color: p.accent,
             colorBlendMode: BlendMode.srcIn,
             filterQuality: FilterQuality.low,
             excludeFromSemantics: true,
@@ -1253,7 +1257,7 @@ class _TerminalActionState extends State<_TerminalAction> {
           palette: p,
           pressed: _pressed,
           width: widget.width,
-          height: 52,
+          height: widget.height,
           child: content,
         ),
       ),
@@ -1263,56 +1267,178 @@ class _TerminalActionState extends State<_TerminalAction> {
   }
 }
 
-/// One favourite line. Not tappable: selection is driven by the pad on the
-/// right, and the active row is rendered in inverse video like a TUI cursor.
+TextStyle _cardStyle(Palette p, Color color, {bool bold = false}) => TextStyle(
+  color: color,
+  fontSize: p.scaled(16),
+  height: 1.6,
+  fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+);
+
+/// The boxed terminal panel: a prompt line plus one line per favourite.
+class _FavoriteCard extends StatelessWidget {
+  const _FavoriteCard({
+    required this.palette,
+    required this.favorites,
+    required this.selected,
+    required this.maxHeight,
+  });
+
+  final Palette palette;
+  final List<_Favorite> favorites;
+  final ValueListenable<int> selected;
+  final double maxHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: Container(
+        decoration: BoxDecoration(
+          color: p.surface,
+          border: Border.all(color: p.line, width: 1),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('${p.style.prompt} ', style: _cardStyle(p, p.accent)),
+                  Text('ls ~/apps', style: _cardStyle(p, p.muted)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              ValueListenableBuilder<int>(
+                valueListenable: selected,
+                builder: (context, rawIndex, _) {
+                  final index = favorites.isEmpty
+                      ? 0
+                      : rawIndex.clamp(0, favorites.length - 1);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < favorites.length; i++)
+                        _FavoriteRow(
+                          palette: p,
+                          label: favorites[i].label,
+                          selected: i == index,
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One favourite line: `> app` with a block cursor when selected, otherwise
+/// a leading space and the app label.
 class _FavoriteRow extends StatelessWidget {
   const _FavoriteRow({
     required this.palette,
     required this.label,
     required this.selected,
-    required this.last,
   });
 
   final Palette palette;
   final String label;
   final bool selected;
-  final bool last;
 
   @override
   Widget build(BuildContext context) {
     final p = palette;
-    return Padding(
-      padding: EdgeInsets.only(bottom: last ? 0 : p.style.gap),
-      child: Container(
-        color: selected ? p.selectionBg : Colors.transparent,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Opacity(
-              opacity: selected ? 1 : 0,
-              child: Text(
-                '${p.style.prompt} ',
-                style: TextStyle(
-                  color: p.bg,
-                  fontSize: p.scaled(19),
-                  height: 1.2,
-                ),
-              ),
-            ),
-            Flexible(
-              child: Text(
-                p.label(label),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: selected ? p.selectionFg : p.fg,
-                  fontSize: p.scaled(19),
-                  height: 1.2,
-                ),
-              ),
-            ),
-          ],
+    final style = _cardStyle(p, selected ? p.accent : p.fg, bold: selected);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text(selected ? '> ' : '  ', style: style),
+        Flexible(
+          child: Text(
+            p.label(label),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+          ),
+        ),
+        if (selected) _BlinkingCursor(color: p.accent),
+      ],
+    );
+  }
+}
+
+/// A 1 Hz block cursor. Isolated in a RepaintBoundary so a blink only repaints
+/// the cursor, not the card. The timer stops while the app is paused.
+class _BlinkingCursor extends StatefulWidget {
+  const _BlinkingCursor({required this.color});
+
+  final Color color;
+
+  @override
+  State<_BlinkingCursor> createState() => _BlinkingCursorState();
+}
+
+class _BlinkingCursorState extends State<_BlinkingCursor>
+    with WidgetsBindingObserver {
+  Timer? _timer;
+  bool _on = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _start();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _stop();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _start();
+    } else {
+      _stop();
+    }
+  }
+
+  void _start() {
+    _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _on = !_on);
+    });
+  }
+
+  void _stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final height = MediaQuery.textScalerOf(context).scale(18);
+    return RepaintBoundary(
+      child: Opacity(
+        opacity: _on ? 1 : 0,
+        child: Container(
+          width: 8,
+          height: height,
+          margin: const EdgeInsets.only(left: 2),
+          color: widget.color,
         ),
       ),
     );
@@ -1345,8 +1471,7 @@ class _BoltPainter extends CustomPainter {
   bool shouldRepaint(_BoltPainter old) => old.color != color;
 }
 
-/// A touch target for the up / enter / down pad.
-/// The five-button control column: up, enter, down, then left/right.
+/// The control column: up, enter, down, then an optional left/right page key.
 class _NavPad extends StatelessWidget {
   const _NavPad({
     required this.palette,
@@ -1355,6 +1480,14 @@ class _NavPad extends StatelessWidget {
     required this.onDown,
     this.onLeft,
     this.onRight,
+    this.keyWidth = 74,
+    this.keyHeight = 56,
+    this.iconSize = 24,
+    this.gap = 8,
+    this.pageGap = 48,
+    this.boxPageKey = false,
+    this.bottomPad = 48,
+    this.emphasizeEnter = false,
   });
 
   final Palette palette;
@@ -1367,44 +1500,77 @@ class _NavPad extends StatelessWidget {
   final VoidCallback? onLeft;
   final VoidCallback? onRight;
 
+  final double keyWidth;
+  final double keyHeight;
+  final double iconSize;
+  final double gap;
+  final double pageGap;
+  final bool boxPageKey;
+  final double bottomPad;
+  final bool emphasizeEnter;
+
   @override
   Widget build(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _PadButton(palette: palette, arrow: 1, onTap: onUp, repeat: true),
-        const SizedBox(height: 8),
+        _PadButton(
+          palette: palette,
+          arrow: 1,
+          onTap: onUp,
+          repeat: true,
+          width: keyWidth,
+          height: keyHeight,
+          iconSize: iconSize,
+        ),
+        SizedBox(height: gap),
         _PadButton(
           palette: palette,
           arrow: 5,
           onTap: onEnter,
           actOnRelease: true,
+          width: keyWidth,
+          height: keyHeight,
+          iconSize: iconSize,
+          emphasized: emphasizeEnter,
         ),
-        const SizedBox(height: 8),
-        _PadButton(palette: palette, arrow: 3, onTap: onDown, repeat: true),
-        // Keep the page arrows well clear of `down`: a stray press there is
-        // easy, and these two are the destructive-feeling keys.
-        const SizedBox(height: 48),
-        if (onLeft != null)
-          _PadButton(
-            palette: palette,
-            arrow: 4,
-            onTap: onLeft!,
-            actOnRelease: true,
-            boxed: false,
-          ),
-        if (onLeft != null && onRight != null) const SizedBox(height: 8),
-        if (onRight != null)
-          _PadButton(
-            palette: palette,
-            arrow: 2,
-            onTap: onRight!,
-            actOnRelease: true,
-            boxed: false,
-          ),
-        // Bottom spacer mirrors the gap above the arrow, so bottom-aligning the
-        // column puts the arrow midway between `down` and the action row.
-        const SizedBox(height: 48),
+        SizedBox(height: gap),
+        _PadButton(
+          palette: palette,
+          arrow: 3,
+          onTap: onDown,
+          repeat: true,
+          width: keyWidth,
+          height: keyHeight,
+          iconSize: iconSize,
+        ),
+        if (onLeft != null || onRight != null) ...[
+          SizedBox(height: pageGap),
+          if (onLeft != null)
+            _PadButton(
+              palette: palette,
+              arrow: 4,
+              onTap: onLeft!,
+              actOnRelease: true,
+              boxed: boxPageKey,
+              width: keyWidth,
+              height: keyHeight,
+              iconSize: iconSize,
+            ),
+          if (onLeft != null && onRight != null) SizedBox(height: gap),
+          if (onRight != null)
+            _PadButton(
+              palette: palette,
+              arrow: 2,
+              onTap: onRight!,
+              actOnRelease: true,
+              boxed: boxPageKey,
+              width: keyWidth,
+              height: keyHeight,
+              iconSize: iconSize,
+            ),
+        ],
+        if (bottomPad > 0) SizedBox(height: bottomPad),
       ],
     );
   }
@@ -1418,6 +1584,10 @@ class _PadButton extends StatefulWidget {
     this.repeat = false,
     this.actOnRelease = false,
     this.boxed = true,
+    this.width = 74,
+    this.height = 56,
+    this.iconSize = 24,
+    this.emphasized = false,
   });
 
   final Palette palette;
@@ -1433,6 +1603,10 @@ class _PadButton extends StatefulWidget {
 
   /// Draw the keycap frame. Page arrows are deliberately unboxed and muted.
   final bool boxed;
+  final double width;
+  final double height;
+  final double iconSize;
+  final bool emphasized;
   final VoidCallback onTap;
 
   @override
@@ -1490,11 +1664,9 @@ class _PadButtonState extends State<_PadButton> {
     // long-press-to-settings cannot steal it.
     final icon = Image(
       image: _padAssets[widget.arrow]!,
-      width: 24,
-      height: 24,
-      color: _pressed
-          ? (widget.boxed ? p.bg : p.fg)
-          : (widget.boxed ? p.accent : p.muted),
+      width: widget.iconSize,
+      height: widget.iconSize,
+      color: widget.boxed ? p.accent : (_pressed ? p.fg : p.muted),
       colorBlendMode: BlendMode.srcIn,
       filterQuality: FilterQuality.low,
       excludeFromSemantics: true,
@@ -1521,19 +1693,20 @@ class _PadButtonState extends State<_PadButton> {
               ? _KeySurface(
                   palette: p,
                   pressed: _pressed,
-                  width: 74,
-                  height: 56,
+                  width: widget.width,
+                  height: widget.height,
+                  emphasized: widget.emphasized,
                   child: icon,
                 )
               : Container(
-                  width: 74,
-                  height: 56,
+                  width: widget.width,
+                  height: widget.height,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: _pressed
                         ? p.fg.withValues(alpha: 0.10)
                         : Colors.transparent,
-                    borderRadius: BorderRadius.circular(3),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: icon,
                 ),
@@ -1972,6 +2145,7 @@ class _AppsPageState extends State<_AppsPage>
                         onEnter: () => _enter(apps),
                         onDown: () => _move(1, apps),
                         onLeft: widget.onLeft,
+                        emphasizeEnter: true,
                       ),
                     ),
                   ),
