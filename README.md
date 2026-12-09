@@ -1,5 +1,10 @@
 # srj terminal phone — a text-only home screen for the Galaxy S24
 
+**Agents / contributors: read [`AGENTS.md`](./AGENTS.md) first.** It documents the
+branches and variants, the device, the pad navigation, the platform channel, the
+presets, and the traps already hit (PageView disposal, `ensureVisible` twitching
+the pager, Long-vs-Int channel casts, ADB tap pacing).
+
 A Flutter launcher rebuilt from the look of the "minimalist phone" home screen on
 this S24: no icons, no wallpaper, no widgets. A clock with a battery ring, the
 date inside it, the same favourites in the same order, phone/camera in the
