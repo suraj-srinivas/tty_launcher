@@ -85,8 +85,9 @@ the application id casually — it looks like a new app and resets both.
 ## 5. What the current build does (`variation-dpad`)
 
 ### Screen 1 — favourites
-- Centred header: 24 h clock with seconds, date (`Tue 08 Dec 2026`), battery
-  meter, at 78 dp from the top.
+- Centred header: 24 h clock with seconds, date (`Tue 08 Dec 2026`), and a
+  label-free battery bar (cells only). A drawn lightning bolt appears while
+  charging; it is painted, because none of the bundled fonts have U+26A1.
 - 8 favourites (seeded; user-editable): Calendar, WhatsApp, Maps, Gmail,
   Spotify, Gemini, Claude, CloudAI. Rows are **not tappable**.
 - Right-hand pad: `up` / `enter` / `down`, then a single `right` arrow.
@@ -150,7 +151,7 @@ Kotlin: `android/app/src/main/kotlin/dev/ssrinivas/minimal_home/MainActivity.kt`
 |---|---|---|
 | `getApps` | – | `[{package, label}]`, sorted, self excluded |
 | `launch` | `package` | bool |
-| `batteryLevel` | – | 0–100 |
+| `batteryStatus` | – | `{level: 0–100, charging: bool}` |
 | `openHomeSettings` | – | bool |
 | `setTerminalWallpaper` | `bg` (int), `scanlines` (bool) | bool; renders a 1080×2340 bitmap and sets system+lock wallpaper |
 
@@ -243,6 +244,10 @@ licence file.
     that is not our bug.
 12. Be careful when scripting taps on a real phone: an app *does* launch if you
     hit a pad `enter` by accident (we once opened a banking app during testing).
+13. **`BatteryManager.isCharging()` lies on this One UI build** (returns false
+    while `dumpsys battery` reports charging). Read the sticky
+    `ACTION_BATTERY_CHANGED` broadcast's `EXTRA_STATUS` instead. Battery is
+    polled every 5 s, so simulated state changes take up to 5 s to show.
 
 ## 10. Verifying without eyes on the screen
 

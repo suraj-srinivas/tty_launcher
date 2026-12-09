@@ -2,6 +2,7 @@ package dev.ssrinivas.minimal_home
 
 import android.app.WallpaperManager
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -33,7 +34,14 @@ class MainActivity : FlutterActivity() {
                         val pkg = call.argument<String>("package")
                         result.success(pkg != null && launchApp(pkg))
                     }
-                    "batteryLevel" -> result.success(batteryLevel())
+                    "batteryStatus" -> {
+                        result.success(
+                            mapOf(
+                                "level" to batteryLevel(),
+                                "charging" to isCharging(),
+                            ),
+                        )
+                    }
                     "openHomeSettings" -> result.success(openHomeSettings())
                     "setTerminalWallpaper" -> {
                                                 // Flutter decodes Dart ints as Long, so read Number.
@@ -89,6 +97,15 @@ class MainActivity : FlutterActivity() {
     private fun batteryLevel(): Int {
         val bm = getSystemService(BATTERY_SERVICE) as BatteryManager
         return bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
+    }
+
+    private fun isCharging(): Boolean {
+        // BatteryManager.isCharging() returns false on this One UI build even
+        // while the system reports charging; the sticky broadcast is reliable.
+        val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        return status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL
     }
 
     /**

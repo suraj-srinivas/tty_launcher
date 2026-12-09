@@ -9,8 +9,8 @@ A Flutter launcher rebuilt from the look of the "minimalist phone" home screen o
 this S24: no icons, no wallpaper, no widgets.
 
 On the current branch (`variation-dpad`) it is a terminal UI with a right-hand pad
-instead of touch: the first screen shows the clock, date, battery meter and the
-favourite apps; the second is a searchable app list. `up` / `enter` / `down` move
+instead of touch: the first screen shows the clock, date, label-free battery bar
+(with a drawn lightning bolt while charging) and the favourite apps; the second is a searchable app list. `up` / `enter` / `down` move
 an inverse-video cursor and launch (hold up/down to keep scrolling), and a single
 arrow per screen moves between them (right on the first, left on the second).
 Dragging the app list with a finger moves the cursor along with it, so the

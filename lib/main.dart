@@ -341,6 +341,7 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
   List<AppEntry> _apps = const [];
   List<String> _favorites = const [];
   int _battery = 0;
+  bool _charging = false;
   DateTime _now = DateTime.now();
   int _page = 0;
   int _selected = 0;
@@ -404,14 +405,21 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
   void _tick() {
     if (!mounted) return;
     setState(() => _now = DateTime.now());
-    if (++_ticks % 20 == 0) _refreshBattery();
+    if (++_ticks % 5 == 0) _refreshBattery();
   }
 
   Future<void> _refreshBattery() async {
     try {
-      final level = await _channel.invokeMethod<int>('batteryLevel');
-      if (mounted && level != null && level != _battery) {
-        setState(() => _battery = level);
+      final status =
+          await _channel.invokeMethod<Map<Object?, Object?>>('batteryStatus');
+      final level = status?['level'] as int?;
+      final charging = status?['charging'] as bool?;
+      if (!mounted) return;
+      if (level != null && (level != _battery || charging != _charging)) {
+        setState(() {
+          _battery = level;
+          _charging = charging ?? false;
+        });
       }
     } on PlatformException {
       // Battery is cosmetic; leave the last known value.
@@ -679,6 +687,7 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
                 time: _timeText,
                 date: _dateText,
                 battery: _battery,
+                charging: _charging,
                 favorites: favorites,
                 selectedIndex: selectedIndex,
                 onUp: () => _moveSelection(-1, favorites.length),
@@ -733,6 +742,7 @@ class _HomePage extends StatelessWidget {
     required this.time,
     required this.date,
     required this.battery,
+    required this.charging,
     required this.favorites,
     required this.selectedIndex,
     required this.onUp,
@@ -748,6 +758,7 @@ class _HomePage extends StatelessWidget {
   final String time;
   final String date;
   final int battery;
+  final bool charging;
   final List<_Favorite> favorites;
   final int selectedIndex;
   final VoidCallback onUp;
@@ -776,6 +787,7 @@ class _HomePage extends StatelessWidget {
                   time: time,
                   date: date,
                   battery: battery,
+                  charging: charging,
                 ),
               ),
               Expanded(
@@ -840,12 +852,14 @@ class _TerminalHeader extends StatelessWidget {
     required this.time,
     required this.date,
     required this.battery,
+    required this.charging,
   });
 
   final Palette palette;
   final String time;
   final String date;
   final int battery;
+  final bool charging;
 
   @override
   Widget build(BuildContext context) {
@@ -878,7 +892,7 @@ class _TerminalHeader extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'bat [',
+              '[',
               style: TextStyle(
                 color: palette.muted,
                 fontSize: palette.scaled(12.5),
@@ -895,13 +909,21 @@ class _TerminalHeader extends StatelessWidget {
                     : palette.muted.withValues(alpha: 0.30),
               ),
             Text(
-              '] $level%',
+              ']',
               style: TextStyle(
                 color: palette.muted,
                 fontSize: palette.scaled(12.5),
                 height: 1.2,
               ),
             ),
+            if (charging)
+              Padding(
+                padding: EdgeInsets.only(left: palette.scaled(7)),
+                child: CustomPaint(
+                  size: const Size(10, 16),
+                  painter: _BoltPainter(color: palette.style.accent),
+                ),
+              ),
           ],
         ),
       ],
@@ -1066,6 +1088,32 @@ class _FavoriteRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A lightning bolt, drawn rather than typed because none of the bundled
+/// terminal fonts carry U+26A1.
+class _BoltPainter extends CustomPainter {
+  const _BoltPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final path = Path()
+      ..moveTo(w * 0.58, 0)
+      ..lineTo(0, h * 0.58)
+      ..lineTo(w * 0.42, h * 0.58)
+      ..lineTo(w * 0.30, h)
+      ..lineTo(w, h * 0.40)
+      ..lineTo(w * 0.55, h * 0.40)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_BoltPainter old) => old.color != color;
 }
 
 /// A filled triangular arrow, drawn rather than typed so every preset font
