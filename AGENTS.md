@@ -17,22 +17,18 @@ wallpaper on the home screen, no widgets.
   **srj terminal phone**)
 - Local project: `~/Work/minimal_home`
 - Repo: `github.com/suraj-srinivas/srj-terminal-phone` (private)
-- **Currently installed and set as the default home app**: branch
-  `variation-dpad` (commit `eaffa43` or later)
+- **Currently installed and set as the default home app**: `main`
+  (commit `782fa0e` or later)
 
-## 2. Branches / versions
+## 2. Versions
 
-| Branch | Tag | What it is |
-|---|---|---|
-| `main` | — | Same commit as `standard` |
-| `standard` | `v1.0-standard` | The original "minimalist phone" rebuild: slate `#264653`, 12 h clock, 8 favourites, 48 dp rows, icon row. Baseline for all variations |
-| `variation-black` | — | `standard` with a true black background and neutral greys |
-| `variation-terminal` | — | Terminal styling: five presets, bundled mono fonts, pad-less tapping, swipe-up search, lock wallpaper |
-| `variation-dpad` | — | **Current.** Everything in `variation-terminal`, but navigation is pad-only: no list taps, no page swipes, asymmetric left/right arrows |
-
-`main`/`standard` are deliberately frozen; variations branch from each other
-(e.g. `variation-dpad` was cut from `variation-terminal`, which was cut from
-`variation-black`). When a variation wins, merge to `main` and tag it.
+- **`main`** — the shipping build: terminal UI, five presets, pad navigation,
+  inline search, generated lock wallpaper.
+- **tag `v1.0-standard`** — the first build (slate "minimalist phone" home with
+  a clock ring and touch/swipe navigation), kept for history only.
+- The `standard`, `variation-black`, `variation-terminal` and `variation-dpad`
+  branches were retired after this build shipped. Work on `main` (branch or fork
+  for experiments, but there is one shipping line now).
 
 ## 3. Device + environment
 
@@ -82,7 +78,7 @@ Settings → Apps → Choose default apps → Home app → *minimalist phone*
 **Reinstalling keeps app data and the default-home assignment.** Do not change
 the application id casually — it looks like a new app and resets both.
 
-## 5. What the current build does (`variation-dpad`)
+## 5. What the current build does (`main`)
 
 ### Screen 1 — favourites
 - Centred header: 24 h clock with seconds, date (`Tue 08 Dec 2026`), and a
@@ -330,8 +326,8 @@ The launcher is always-on home; these rules exist to keep it cheap:
   from settings.
 - No tests for layout/gestures; `flutter analyze` + `flutter test` + device
   screenshots are the current gate.
-- `variation-black` predates the pad and presets; decide whether to rebase or
-  retire it.
+- The `v1.0-standard` tag is the only surviving pre-pad build; the old branches
+  are gone from the remote.
 
 ## 13. Full revert
 

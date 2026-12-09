@@ -8,15 +8,14 @@ the pager, Long-vs-Int channel casts, ADB tap pacing).
 A Flutter launcher rebuilt from the look of the "minimalist phone" home screen on
 this S24: no icons, no wallpaper, no widgets.
 
-On the current branch (`variation-dpad`) it is a terminal UI with a right-hand pad
-instead of touch: the first screen shows the clock, date, label-free battery bar
-(with a drawn lightning bolt while charging) and the favourite apps; the second is a searchable app list. `up` / `enter` / `down` move
-an inverse-video cursor and launch (hold up/down to keep scrolling), and a single
-arrow per screen moves between them (right on the first, left on the second).
-Dragging the app list with a finger moves the cursor along with it, so the
-selection never leaves the screen. Neither list is tappable and page
-swipes are disabled. Earlier branches (`standard`, `variation-black`,
-`variation-terminal`) retain the 12 h clock ring and touch/swipe interaction.
+This is the shipping build (`main`): a terminal UI driven by a right-hand pad
+instead of touch. The first screen shows the clock, date, label-free battery bar
+(with a drawn lightning bolt while charging) and the favourite apps; the second
+is a searchable app list. `up` / `enter` / `down` move an inverse-video cursor and
+launch (hold up/down to keep scrolling), and a single arrow per screen moves
+between them (right on the first, left on the second). Dragging the app list
+moves the cursor with it, so the selection never leaves the screen. Neither list
+is tappable and page swipes are disabled.
 
 - Package: `dev.ssrinivas.minimal_home` · label **srj terminal phone**
 - Status: **set as the default home app** on the S24 (2026-12-08)
@@ -26,51 +25,11 @@ swipes are disabled. Earlier branches (`standard`, `variation-black`,
 
 ## Versions
 
-- **standard** (tag `v1.0-standard`, branch `standard`) — the look described in
-  this file: slate palette, 8 favourites in the minimalist phone order, 48 dp
-  rows, 20 dp left margin. Variations branch from this tag.
-- **variation-black** (branch `variation-black`) — identical layout with a true
-  black (`#000000`) background for OLED; the teal-tinted greys are neutralised
-  to match.
-- **variation-dpad** (branch `variation-dpad`) — terminal styling where neither
-  page's list is tappable. A right-hand pad (`up` / `enter` / `down`) moves an
-  inverse-video selection, and `enter` launches the selected app. Page swipes are
-  disabled; the first screen has only a `right` arrow below the pad, the second
-  only a `left` arrow, to move between them. The pad's up/down controls are drawn triangles (font-independent)
-  and the preset prompt glyph (`>`, `$`, `»`, `λ`) is only shown on the selected
-  row, with its space reserved so text does not shift. The `phone` / `camera` /
-  `cfg` actions are bordered buttons (118×52 dp for phone/camera, 88×52 dp for
-  cfg) that invert while pressed, instead of small text chips. Everything else
-  (presets, search, apps page) is inherited from `variation-terminal`.
-- **variation-terminal** (branch `variation-terminal`) — terminal styling with
-  five selectable presets (green, amber, dos, solarized, ubuntu) plus paper.
-  Each preset has its own palette, bundled typeface, prompt glyph and accent;
-  the phosphor presets add faint CRT scanlines. Centred 24 h clock with seconds,
-  battery meter, `> app` favourites, `[phone]`/`[camera]` chips, and a matching
-  lock screen wallpaper.
-
-## Terminal presets (`variation-terminal`)
-
-| id | palette | typeface | prompt | notes |
-|---|---|---|---|---|
-| `green` | P1 phosphor `#33FF33` on `#000000` | JetBrains Mono | `>` | CRT scanlines |
-| `amber` | P3 amber `#FFB000` on `#000000` | IBM Plex Mono | `»` | CRT scanlines |
-| `dos` | page white `#E8E8E8` on `#080808` | VT323 | `>` | DOS `DIR` listing: uppercase labels, 1.15 scale, 9 dp rows, scanlines |
-| `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` | Solarized blue accent |
-| `ubuntu` | aubergine `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | Ubuntu orange accent |
-| `paper` | cream `#F4F2ED` / `#121211` | JetBrains Mono | `>` | light mode |
-
-The picker lives in long-press → **style**. Fonts are bundled under
-`assets/fonts/` with their OFL/UFL licences.
-
-### Lock screen
-
-A third-party launcher cannot replace One UI's keyguard clock or notifications.
-Long-press → **lock screen wallpaper** renders a matching static wallpaper —
-the preset background plus CRT scanlines on the phosphor presets, and no text at
-all — then applies it to home and lock via `WallpaperManager` (`SET_WALLPAPER`).
-That is as far as Android/Samsung lets an app go; for the clock itself you'd need
-Samsung Good Lock / LockStar.
+- **`main`** — the current shipping build: terminal UI, pad navigation, five
+  presets, lock-screen wallpaper.
+- **tag `v1.0-standard`** — the original slate "minimalist phone" rebuild, kept
+  for history. The development branches (`standard`, `variation-*`) have been
+  retired now that this build shipped.
 
 ## Device facts (these drive the layout)
 
@@ -107,16 +66,13 @@ The APK is signed with the debug key (fine for local use).
 
 ## Design notes
 
-- Dark palette: on `standard` it is sampled from the reference screen (bg
-  `#264653`, text `#F9FAFA`); on `variation-black` the background is `#000000`
-  with neutral greys; on `variation-terminal` it is phosphor green `#33FF33` on
-  `#000000` (dim `#1FAF1F`) with the bundled JetBrains Mono font. Light "paper"
-  palette is the alternate on every branch.
+- Dark palettes come from the preset table above (default: phosphor green
+  `#33FF33` on `#000000`). The original slate `#264653` palette lives only in the
+  `v1.0-standard` tag. Light "paper" is the alternate.
 - Clock: 12-hour with AM/PM, ordinal date (`Tuesday, 8th December`) **inside** the
   168 dp battery ring. The ring is battery percentage, 1.5 dp stroke.
 - Favourites: 20 sp with a 14 dp row gap (10 dp on `dos`), 20 dp left margin,
-  vertically centred between the clock and the pad. `variation-dpad` tightens
-  the gap since the pad, not direct tapping, drives selection.
+  vertically centred between the clock and the pad.
 - Apps page: swipe left; letter-sectioned text list, search row on top, cog
   bottom-right. Swipe up on either page opens search. Back always returns home.
 - Long-press the home screen for settings (palette, favourites editor, Home app
