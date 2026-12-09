@@ -19,6 +19,11 @@ bottom corners, and an alphabetical app list one swipe to the left.
 - **variation-black** (branch `variation-black`) — identical layout with a true
   black (`#000000`) background for OLED; the teal-tinted greys are neutralised
   to match.
+- **variation-dpad** (branch `variation-dpad`) — terminal styling where the
+  favourite rows are **not tappable**. A right-hand `up` / `enter` / `down` pad
+  moves an inverse-video selection through the list, and `enter` launches the
+  selected app. Everything else (presets, search, apps page) is inherited from
+  `variation-terminal`.
 - **variation-terminal** (branch `variation-terminal`) — terminal styling with
   five selectable presets (green, amber, dos, solarized, ubuntu) plus paper.
   Each preset has its own palette, bundled typeface, prompt glyph and accent;

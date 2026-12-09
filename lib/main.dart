@@ -343,6 +343,7 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
   int _battery = 0;
   DateTime _now = DateTime.now();
   int _page = 0;
+  int _selected = 0;
   bool _loaded = false;
   Timer? _ticker;
 
@@ -373,6 +374,20 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
       _reload();
       if (_page != 0) _pages.jumpToPage(0);
     }
+  }
+
+  void _moveSelection(int delta, int count) {
+    if (count == 0) return;
+    setState(() {
+      _selected = (_selected + delta) % count;
+      if (_selected < 0) _selected += count;
+    });
+  }
+
+  void _enterSelection(List<_Favorite> rows) {
+    if (rows.isEmpty) return;
+    final index = _selected.clamp(0, rows.length - 1);
+    _launch(rows[index].package);
   }
 
   int _ticks = 0;
@@ -629,6 +644,9 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
 
     final dialer = _firstMatch(_dialerPackages);
     final camera = _firstMatch(_cameraPackages);
+    final favorites = _favoriteRows();
+    final selectedIndex =
+        favorites.isEmpty ? 0 : _selected.clamp(0, favorites.length - 1);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlay,
@@ -650,8 +668,11 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
                 time: _timeText,
                 date: _dateText,
                 battery: _battery,
-                favorites: _favoriteRows(),
-                onLaunch: _launch,
+                favorites: favorites,
+                selectedIndex: selectedIndex,
+                onUp: () => _moveSelection(-1, favorites.length),
+                onDown: () => _moveSelection(1, favorites.length),
+                onEnter: () => _enterSelection(favorites),
                 onSearch: _openSearch,
                 onSettings: _openSettings,
                 onPhone: dialer == null ? _openSearch : () => _launch(dialer.package),
@@ -702,7 +723,10 @@ class _HomePage extends StatelessWidget {
     required this.date,
     required this.battery,
     required this.favorites,
-    required this.onLaunch,
+    required this.selectedIndex,
+    required this.onUp,
+    required this.onDown,
+    required this.onEnter,
     required this.onSearch,
     required this.onSettings,
     required this.onPhone,
@@ -714,7 +738,10 @@ class _HomePage extends StatelessWidget {
   final String date;
   final int battery;
   final List<_Favorite> favorites;
-  final ValueChanged<String> onLaunch;
+  final int selectedIndex;
+  final VoidCallback onUp;
+  final VoidCallback onDown;
+  final VoidCallback onEnter;
   final VoidCallback onSearch;
   final VoidCallback onSettings;
   final VoidCallback onPhone;
@@ -746,48 +773,49 @@ class _HomePage extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (var i = 0; i < favorites.length; i++)
+                              _FavoriteRow(
+                                palette: palette,
+                                label: favorites[i].label,
+                                selected: i == selectedIndex,
+                                last: i == favorites.length - 1,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        for (var i = 0; i < favorites.length; i++)
-                          _QuietTap(
-                            onTap: () => onLaunch(favorites[i].package),
-                            child: Padding(
-                              padding: EdgeInsets.only(
-                                bottom: i == favorites.length - 1
-                                    ? 0
-                                    : palette.style.gap,
-                              ),
-                              child: Row(
-                                children: [
-                                  Text(
-                                    '${palette.style.prompt} ',
-                                    style: TextStyle(
-                                      color: palette.style.accent,
-                                      fontSize: palette.scaled(19),
-                                      height: 1.2,
-                                    ),
-                                  ),
-                                  Flexible(
-                                    child: Text(
-                                      favorites[i].label,
-                                      style: TextStyle(
-                                        color: palette.fg,
-                                        fontSize: palette.scaled(19),
-                                        height: 1.2,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+                        _PadButton(
+                          palette: palette,
+                          label: 'up',
+                          onTap: onUp,
+                        ),
+                        const SizedBox(height: 8),
+                        _PadButton(
+                          palette: palette,
+                          label: 'enter',
+                          onTap: onEnter,
+                        ),
+                        const SizedBox(height: 8),
+                        _PadButton(
+                          palette: palette,
+                          label: 'down',
+                          onTap: onDown,
+                        ),
                       ],
                     ),
-                  ),
+                  ],
                 ),
               ),
               Row(
@@ -922,6 +950,116 @@ class _TerminalActionState extends State<_TerminalAction> {
           style: TextStyle(
             color: _pressed ? widget.palette.fg : widget.palette.muted,
             fontSize: widget.palette.scaled(13),
+            height: 1.2,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One favourite line. Not tappable: selection is driven by the pad on the
+/// right, and the active row is rendered in inverse video like a TUI cursor.
+class _FavoriteRow extends StatelessWidget {
+  const _FavoriteRow({
+    required this.palette,
+    required this.label,
+    required this.selected,
+    required this.last,
+  });
+
+  final Palette palette;
+  final String label;
+  final bool selected;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : p.style.gap),
+      child: Container(
+        color: selected ? p.fg : Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${p.style.prompt} ',
+              style: TextStyle(
+                color: selected ? p.bg : p.style.accent,
+                fontSize: p.scaled(19),
+                height: 1.2,
+              ),
+            ),
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: selected ? p.bg : p.fg,
+                  fontSize: p.scaled(19),
+                  height: 1.2,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A touch target for the up / enter / down pad.
+class _PadButton extends StatefulWidget {
+  const _PadButton({
+    required this.palette,
+    required this.label,
+    required this.onTap,
+  });
+
+  final Palette palette;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  State<_PadButton> createState() => _PadButtonState();
+}
+
+class _PadButtonState extends State<_PadButton> {
+  bool _pressed = false;
+
+  void _set(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.palette;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _set(true),
+      onTapCancel: () => _set(false),
+      onTapUp: (_) => _set(false),
+      onTap: widget.onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 90),
+        width: 74,
+        height: 56,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: _pressed ? p.fg : Colors.transparent,
+          border: Border.all(
+            color: _pressed ? p.fg : p.line,
+            width: 1,
+          ),
+          borderRadius: BorderRadius.circular(2),
+        ),
+        child: Text(
+          widget.label,
+          style: TextStyle(
+            color: _pressed ? p.bg : p.muted,
+            fontSize: p.scaled(14),
             height: 1.2,
           ),
         ),
