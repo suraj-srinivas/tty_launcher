@@ -376,6 +376,15 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
     }
   }
 
+  void _goToPage(int index) {
+    if (_page == index) return;
+    _pages.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+    );
+  }
+
   void _moveSelection(int delta, int count) {
     if (count == 0) return;
     setState(() {
@@ -661,6 +670,7 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
           resizeToAvoidBottomInset: false,
           body: PageView(
             controller: _pages,
+            physics: const NeverScrollableScrollPhysics(),
             onPageChanged: (index) => setState(() => _page = index),
             children: [
               _HomePage(
@@ -674,6 +684,7 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
                 onUp: () => _moveSelection(-1, favorites.length),
                 onDown: () => _moveSelection(1, favorites.length),
                 onEnter: () => _enterSelection(favorites),
+                onRight: () => _goToPage(1),
                 onSearch: _openSearch,
                 onSettings: _openSettings,
                 onPhone: dialer == null ? _openSearch : () => _launch(dialer.package),
@@ -685,6 +696,7 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
                 loaded: _loaded,
                 onLaunch: _launch,
                 onSettings: _openSettings,
+                onLeft: () => _goToPage(0),
               ),
             ],
           ),
@@ -727,6 +739,7 @@ class _HomePage extends StatelessWidget {
     required this.onUp,
     required this.onDown,
     required this.onEnter,
+    required this.onRight,
     required this.onSearch,
     required this.onSettings,
     required this.onPhone,
@@ -742,6 +755,7 @@ class _HomePage extends StatelessWidget {
   final VoidCallback onUp;
   final VoidCallback onDown;
   final VoidCallback onEnter;
+  final VoidCallback onRight;
   final VoidCallback onSearch;
   final VoidCallback onSettings;
   final VoidCallback onPhone;
@@ -793,27 +807,12 @@ class _HomePage extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 14),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _PadButton(
-                          palette: palette,
-                          arrow: 1,
-                          onTap: onUp,
-                        ),
-                        const SizedBox(height: 8),
-                        _PadButton(
-                          palette: palette,
-                          label: 'enter',
-                          onTap: onEnter,
-                        ),
-                        const SizedBox(height: 8),
-                        _PadButton(
-                          palette: palette,
-                          arrow: -1,
-                          onTap: onDown,
-                        ),
-                      ],
+                    _NavPad(
+                      palette: palette,
+                      onUp: onUp,
+                      onEnter: onEnter,
+                      onDown: onDown,
+                      onRight: onRight,
                     ),
                   ],
                 ),
@@ -1036,24 +1035,39 @@ class _FavoriteRow extends StatelessWidget {
 /// A filled triangular arrow, drawn rather than typed so every preset font
 /// shows the same shape.
 class _ChevronPainter extends CustomPainter {
-  const _ChevronPainter({required this.color, required this.up});
+  const _ChevronPainter({required this.color, required this.arrow});
 
   final Color color;
-  final bool up;
+
+  /// 1 up, 2 right, 3 down, 4 left.
+  final int arrow;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
     final path = Path();
-    if (up) {
-      path
-        ..moveTo(size.width / 2, 1)
-        ..lineTo(size.width - 1, size.height - 1)
-        ..lineTo(1, size.height - 1);
-    } else {
-      path
-        ..moveTo(1, 1)
-        ..lineTo(size.width - 1, 1)
-        ..lineTo(size.width / 2, size.height - 1);
+    switch (arrow) {
+      case 1:
+        path
+          ..moveTo(w / 2, 1)
+          ..lineTo(w - 1, h - 1)
+          ..lineTo(1, h - 1);
+      case 2:
+        path
+          ..moveTo(1, 1)
+          ..lineTo(w - 1, h / 2)
+          ..lineTo(1, h - 1);
+      case 3:
+        path
+          ..moveTo(1, 1)
+          ..lineTo(w - 1, 1)
+          ..lineTo(w / 2, h - 1);
+      case 4:
+        path
+          ..moveTo(w - 1, 1)
+          ..lineTo(1, h / 2)
+          ..lineTo(w - 1, h - 1);
     }
     path.close();
     canvas.drawPath(path, Paint()..color = color);
@@ -1061,7 +1075,49 @@ class _ChevronPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ChevronPainter old) =>
-      old.color != color || old.up != up;
+      old.color != color || old.arrow != arrow;
+}
+
+/// The five-button control column: up, enter, down, then left/right.
+class _NavPad extends StatelessWidget {
+  const _NavPad({
+    required this.palette,
+    required this.onUp,
+    required this.onEnter,
+    required this.onDown,
+    this.onLeft,
+    this.onRight,
+  });
+
+  final Palette palette;
+  final VoidCallback onUp;
+  final VoidCallback onEnter;
+  final VoidCallback onDown;
+
+  /// Forward / back are optional: the first screen has only right, the second
+  /// only left.
+  final VoidCallback? onLeft;
+  final VoidCallback? onRight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _PadButton(palette: palette, arrow: 1, onTap: onUp),
+        const SizedBox(height: 8),
+        _PadButton(palette: palette, label: 'enter', onTap: onEnter),
+        const SizedBox(height: 8),
+        _PadButton(palette: palette, arrow: 3, onTap: onDown),
+        const SizedBox(height: 18),
+        if (onLeft != null)
+          _PadButton(palette: palette, arrow: 4, onTap: onLeft!),
+        if (onLeft != null && onRight != null) const SizedBox(height: 8),
+        if (onRight != null)
+          _PadButton(palette: palette, arrow: 2, onTap: onRight!),
+      ],
+    );
+  }
 }
 
 /// A touch target for the up / enter / down pad.
@@ -1076,7 +1132,7 @@ class _PadButton extends StatefulWidget {
   final Palette palette;
   final String label;
 
-  /// 1 for an up arrow, -1 for a down arrow, 0 to use [label].
+  /// 1 up, 2 right, 3 down, 4 left; 0 to use [label].
   final int arrow;
   final VoidCallback onTap;
 
@@ -1127,7 +1183,7 @@ class _PadButtonState extends State<_PadButton> {
                 size: const Size(18, 14),
                 painter: _ChevronPainter(
                   color: _pressed ? p.bg : p.muted,
-                  up: widget.arrow > 0,
+                  arrow: widget.arrow,
                 ),
               ),
       ),
@@ -1177,6 +1233,7 @@ class _AppsPage extends StatefulWidget {
     required this.loaded,
     required this.onLaunch,
     required this.onSettings,
+    required this.onLeft,
   });
 
   final Palette palette;
@@ -1184,15 +1241,22 @@ class _AppsPage extends StatefulWidget {
   final bool loaded;
   final ValueChanged<String> onLaunch;
   final VoidCallback onSettings;
+  final VoidCallback onLeft;
 
   @override
   State<_AppsPage> createState() => _AppsPageState();
 }
 
-class _AppsPageState extends State<_AppsPage> {
+class _AppsPageState extends State<_AppsPage>
+    with AutomaticKeepAliveClientMixin {
   final TextEditingController _controller = TextEditingController();
+  final Map<String, GlobalKey> _rowKeys = {};
   bool _focused = false;
   String _query = '';
+  int _selected = 0;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void dispose() {
@@ -1208,10 +1272,40 @@ class _AppsPageState extends State<_AppsPage> {
         .toList();
   }
 
+  GlobalKey _rowKey(String package) =>
+      _rowKeys.putIfAbsent(package, () => GlobalKey());
+
+  void _move(int delta, List<AppEntry> items) {
+    if (items.isEmpty) return;
+    setState(() {
+      _selected = (_selected + delta) % items.length;
+      if (_selected < 0) _selected += items.length;
+    });
+    final key = _rowKey(items[_selected].package);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = key.currentContext;
+      if (context != null) {
+        Scrollable.ensureVisible(
+          context,
+          alignment: 0.4,
+          duration: const Duration(milliseconds: 160),
+        );
+      }
+    });
+  }
+
+  void _enter(List<AppEntry> items) {
+    if (items.isEmpty) return;
+    final index = _selected.clamp(0, items.length - 1);
+    widget.onLaunch(items[index].package);
+  }
+
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final p = widget.palette;
     final apps = _filtered;
+    final selected = apps.isEmpty ? 0 : _selected.clamp(0, apps.length - 1);
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 30),
@@ -1261,14 +1355,20 @@ class _AppsPageState extends State<_AppsPage> {
                             height: 1.2,
                           ),
                         ),
-                        onChanged: (value) => setState(() => _query = value),
+                        onChanged: (value) => setState(() {
+                          _query = value;
+                          _selected = 0;
+                        }),
                       ),
                     ),
                     if (_query.isNotEmpty)
                       GestureDetector(
                         onTap: () {
                           _controller.clear();
-                          setState(() => _query = '');
+                          setState(() {
+                            _query = '';
+                            _selected = 0;
+                          });
                         },
                         child: Padding(
                           padding: const EdgeInsets.only(left: 8),
@@ -1288,70 +1388,93 @@ class _AppsPageState extends State<_AppsPage> {
             ),
             const SizedBox(height: 14),
             Expanded(
-              child: !widget.loaded
-                  ? const SizedBox.shrink()
-                  : apps.isEmpty
-                      ? Align(
-                          alignment: Alignment.topLeft,
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 10),
-                            child: Text(
-                              'no matches',
-                              style: TextStyle(
-                                color: p.muted,
-                                fontSize: p.scaled(15),
-                                height: 1.2,
-                              ),
-                            ),
-                          ),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.only(top: 4, bottom: 24),
-                          itemCount: apps.length,
-                          itemBuilder: (context, index) {
-                            final app = apps[index];
-                            final showHeader = index == 0 ||
-                                app.label[0].toUpperCase() !=
-                                    apps[index - 1].label[0].toUpperCase();
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (showHeader)
-                                  Padding(
-                                    padding: EdgeInsets.only(
-                                      top: index == 0 ? 0 : 22,
-                                      bottom: 6,
-                                    ),
-                                    child: Text(
-                                      '[${app.label[0].toUpperCase()}]',
-                                      style: TextStyle(
-                                        color: p.muted,
-                                        fontSize: p.scaled(11),
-                                        letterSpacing: 1,
-                                        height: 1.2,
-                                      ),
-                                    ),
-                                  ),
-                                _QuietTap(
-                                  onTap: () => widget.onLaunch(app.package),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 9,
-                                    ),
-                                    child: Text(
-                                      app.label,
-                                      style: TextStyle(
-                                        color: p.fg,
-                                        fontSize: p.scaled(17),
-                                        height: 1.2,
-                                      ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: !widget.loaded
+                        ? const SizedBox.shrink()
+                        : apps.isEmpty
+                            ? Align(
+                                alignment: Alignment.topLeft,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 10),
+                                  child: Text(
+                                    'no matches',
+                                    style: TextStyle(
+                                      color: p.muted,
+                                      fontSize: p.scaled(15),
+                                      height: 1.2,
                                     ),
                                   ),
                                 ),
-                              ],
-                            );
-                          },
-                        ),
+                              )
+                            : ListView.builder(
+                                padding:
+                                    const EdgeInsets.only(top: 4, bottom: 24),
+                                itemCount: apps.length,
+                                itemBuilder: (context, index) {
+                                  final app = apps[index];
+                                  final isSelected = index == selected;
+                                  final showHeader = index == 0 ||
+                                      app.label[0].toUpperCase() !=
+                                          apps[index - 1]
+                                              .label[0]
+                                              .toUpperCase();
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      if (showHeader)
+                                        Padding(
+                                          padding: EdgeInsets.only(
+                                            top: index == 0 ? 0 : 22,
+                                            bottom: 6,
+                                          ),
+                                          child: Text(
+                                            '[${app.label[0].toUpperCase()}]',
+                                            style: TextStyle(
+                                              color: p.muted,
+                                              fontSize: p.scaled(11),
+                                              letterSpacing: 1,
+                                              height: 1.2,
+                                            ),
+                                          ),
+                                        ),
+                                      Container(
+                                        key: _rowKey(app.package),
+                                        color: isSelected
+                                            ? p.fg
+                                            : Colors.transparent,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        child: Text(
+                                          app.label,
+                                          style: TextStyle(
+                                            color:
+                                                isSelected ? p.bg : p.fg,
+                                            fontSize: p.scaled(17),
+                                            height: 1.2,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                },
+                              ),
+                  ),
+                  const SizedBox(width: 14),
+                  _NavPad(
+                    palette: p,
+                    onUp: () => _move(-1, apps),
+                    onEnter: () => _enter(apps),
+                    onDown: () => _move(1, apps),
+                    onLeft: widget.onLeft,
+                  ),
+                ],
+              ),
             ),
             Align(
               alignment: Alignment.centerRight,

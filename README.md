@@ -19,10 +19,11 @@ bottom corners, and an alphabetical app list one swipe to the left.
 - **variation-black** (branch `variation-black`) — identical layout with a true
   black (`#000000`) background for OLED; the teal-tinted greys are neutralised
   to match.
-- **variation-dpad** (branch `variation-dpad`) — terminal styling where the
-  favourite rows are **not tappable**. A right-hand `up` / `enter` / `down` pad
-  moves an inverse-video selection through the list, and `enter` launches the
-  selected app. The pad's up/down controls are drawn triangles (font-independent)
+- **variation-dpad** (branch `variation-dpad`) — terminal styling where neither
+  page's list is tappable. A right-hand pad (`up` / `enter` / `down`) moves an
+  inverse-video selection, and `enter` launches the selected app. Page swipes are
+  disabled; the first screen has only a `right` arrow below the pad, the second
+  only a `left` arrow, to move between them. The pad's up/down controls are drawn triangles (font-independent)
   and the preset prompt glyph (`>`, `$`, `»`, `λ`) is only shown on the selected
   row, with its space reserved so text does not shift. The `phone` / `camera` /
   `cfg` actions are bordered buttons (118×52 dp for phone/camera, 88×52 dp for
