@@ -1284,13 +1284,19 @@ class _AppsPageState extends State<_AppsPage>
     final key = _rowKey(items[_selected].package);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final context = key.currentContext;
-      if (context != null) {
-        Scrollable.ensureVisible(
-          context,
-          alignment: 0.4,
-          duration: const Duration(milliseconds: 160),
-        );
-      }
+      if (context == null) return;
+      final renderObject = context.findRenderObject();
+      // Only scroll the vertical list. `Scrollable.ensureVisible` would also
+      // drag the horizontal PageView toward the 0.4 alignment, which made the
+      // whole screen twitch sideways and snap back.
+      final scrollable = Scrollable.maybeOf(context);
+      if (renderObject == null || scrollable == null) return;
+      scrollable.position.ensureVisible(
+        renderObject,
+        alignment: 0.4,
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOut,
+      );
     });
   }
 
