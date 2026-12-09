@@ -72,13 +72,13 @@ class Palette {
 
   final bool light;
 
-  // Dark values are sampled from the reference home screen (bg #264653,
-  // text #F9FAFA, date #E6EAEB).
-  Color get bg => light ? const Color(0xFFF4F2ED) : const Color(0xFF264653);
-  Color get fg => light ? const Color(0xFF121211) : const Color(0xFFF9FAFA);
-  Color get muted => light ? const Color(0xFF8C877D) : const Color(0xFFA6BCC2);
-  Color get line => light ? const Color(0xFFDCD7CD) : const Color(0xFF3E5A66);
-  Color get surface => light ? const Color(0xFFFBFAF7) : const Color(0xFF1D3742);
+  // variation-black: the standard slate palette with the background flattened to
+  // true black for OLED, and the teal-tinted greys neutralised to match.
+  Color get bg => light ? const Color(0xFFF4F2ED) : const Color(0xFF000000);
+  Color get fg => light ? const Color(0xFF121211) : const Color(0xFFF7F7F7);
+  Color get muted => light ? const Color(0xFF8C877D) : const Color(0xFF9B9B9B);
+  Color get line => light ? const Color(0xFFDCD7CD) : const Color(0xFF2A2A2A);
+  Color get surface => light ? const Color(0xFFFBFAF7) : const Color(0xFF0B0B0B);
 }
 
 class MinimalApp extends StatefulWidget {
@@ -1147,7 +1147,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
             Row(
               children: [
                 _Choice(
-                  label: 'slate',
+                  label: 'black',
                   selected: !widget.light,
                   palette: p,
                   onTap: () {

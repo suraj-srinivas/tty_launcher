@@ -16,6 +16,9 @@ bottom corners, and an alphabetical app list one swipe to the left.
 - **standard** (tag `v1.0-standard`, branch `standard`) — the look described in
   this file: slate palette, 8 favourites in the minimalist phone order, 48 dp
   rows, 20 dp left margin. Variations branch from this tag.
+- **variation-black** (branch `variation-black`) — identical layout with a true
+  black (`#000000`) background for OLED; the teal-tinted greys are neutralised
+  to match.
 
 ## Device facts (these drive the layout)
 
@@ -52,8 +55,10 @@ The APK is signed with the debug key (fine for local use).
 
 ## Design notes
 
-- Dark palette sampled from the reference screen: bg `#264653`, text `#F9FAFA`,
-  date `#E6EAEB`, ring track `#3E5A66` at 20% (barely visible, like the reference). Light "paper" palette is the alternate.
+- Dark palette: on `standard` it is sampled from the reference screen (bg
+  `#264653`, text `#F9FAFA`); on `variation-black` the background is `#000000`
+  and the greys are neutral (`#F7F7F7` text, `#2A2A2A` ring track at 20%). Light
+  "paper" palette is the alternate.
 - Clock: 12-hour with AM/PM, ordinal date (`Tuesday, 8th December`) **inside** the
   168 dp battery ring. The ring is battery percentage, 1.5 dp stroke.
 - Favourites: 20 sp, 48 dp pitch, 20 dp left margin, vertically centred between
