@@ -6,9 +6,15 @@ presets, and the traps already hit (PageView disposal, `ensureVisible` twitching
 the pager, Long-vs-Int channel casts, ADB tap pacing).
 
 A Flutter launcher rebuilt from the look of the "minimalist phone" home screen on
-this S24: no icons, no wallpaper, no widgets. A clock with a battery ring, the
-date inside it, the same favourites in the same order, phone/camera in the
-bottom corners, and an alphabetical app list one swipe to the left.
+this S24: no icons, no wallpaper, no widgets.
+
+On the current branch (`variation-dpad`) it is a terminal UI with a right-hand pad
+instead of touch: the first screen shows the clock, date, battery meter and the
+favourite apps; the second is a searchable app list. `up` / `enter` / `down` move
+an inverse-video cursor and launch, and a single arrow per screen moves between
+them (right on the first, left on the second). Neither list is tappable and page
+swipes are disabled. Earlier branches (`standard`, `variation-black`,
+`variation-terminal`) retain the 12 h clock ring and touch/swipe interaction.
 
 - Package: `dev.ssrinivas.minimal_home` · label **srj terminal phone**
 - Status: **set as the default home app** on the S24 (2026-12-08)
