@@ -20,9 +20,8 @@ bottom corners, and an alphabetical app list one swipe to the left.
   black (`#000000`) background for OLED; the teal-tinted greys are neutralised
   to match.
 - **variation-terminal** (branch `variation-terminal`) — terminal styling:
-  bundled JetBrains Mono, phosphor green on black, shell prompt with a blinking
-  block cursor, 24 h clock with seconds, ASCII battery meter, `> app` favourites
-  and `[phone]`/`[camera]` chips.
+  bundled JetBrains Mono, phosphor green on black, 24 h clock with seconds,
+  battery meter, `> app` favourites and `[phone]`/`[camera]` chips.
 
 ## Device facts (these drive the layout)
 

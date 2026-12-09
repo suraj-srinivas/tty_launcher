@@ -638,8 +638,7 @@ class _HomePage extends StatelessWidget {
   }
 }
 
-/// Shell-style header: prompt with a blinking block cursor, 24-hour clock with
-/// seconds, date, and an ASCII battery meter.
+/// Terminal header: 24-hour clock with seconds, date, and a battery meter.
 class _TerminalHeader extends StatelessWidget {
   const _TerminalHeader({
     required this.palette,
@@ -660,21 +659,6 @@ class _TerminalHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text(
-              'srj@s24:~\$',
-              style: TextStyle(
-                color: palette.muted,
-                fontSize: 13,
-                height: 1.2,
-              ),
-            ),
-            const SizedBox(width: 8),
-            _BlinkingCursor(color: palette.fg),
-          ],
-        ),
-        const SizedBox(height: 14),
         Text(
           time,
           style: TextStyle(
@@ -725,46 +709,6 @@ class _TerminalHeader extends StatelessWidget {
           ],
         ),
       ],
-    );
-  }
-}
-
-class _BlinkingCursor extends StatefulWidget {
-  const _BlinkingCursor({required this.color});
-
-  final Color color;
-
-  @override
-  State<_BlinkingCursor> createState() => _BlinkingCursorState();
-}
-
-class _BlinkingCursorState extends State<_BlinkingCursor> {
-  Timer? _timer;
-  bool _on = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(milliseconds: 530), (_) {
-      if (mounted) setState(() => _on = !_on);
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Opacity(
-      opacity: _on ? 1 : 0,
-      child: Container(
-        width: 8,
-        height: 14,
-        color: widget.color,
-      ),
     );
   }
 }
