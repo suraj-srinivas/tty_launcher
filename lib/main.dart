@@ -1265,7 +1265,9 @@ class _NavPad extends StatelessWidget {
           onTap: onDown,
           repeat: true,
         ),
-        const SizedBox(height: 8),
+        // Keep the page arrows well clear of `down`: a stray press there is
+        // easy, and these two are the destructive-feeling keys.
+        const SizedBox(height: 88),
         if (onLeft != null)
           _PadButton(
             palette: palette,

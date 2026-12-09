@@ -116,9 +116,11 @@ the application id casually — it looks like a new app and resets both.
   (`>`, `»`, `$`, `λ`) appears only on the selected row; an invisible copy
   reserves its width so labels never shift.
 - Right-hand pad: 74×56 keycaps with Lucide 24 px icons — `up`, `enter`, `down`,
-  and a single `right` arrow. `up`/`down` fire immediately, auto-repeat while
-  held (350 ms delay, then 110 ms). `enter` and page arrows fire on release.
-  Haptics: selection click per initial step, light impact for enter/actions.
+  and a single `right` arrow. The page arrow sits **88 dp below `down`** so a
+  stray press on `down` cannot hit it; it lands midway between `down` and the
+  phone/camera row. `up`/`down` fire immediately, auto-repeat while held (350 ms
+  delay, then 110 ms). `enter` and page arrows fire on release. Haptics:
+  selection click per initial step, light impact for enter/actions.
 - Bottom: icon keycaps **phone** and **camera** (118×52 dp). Missing dialer/camera
   falls back to opening the apps page.
 - Long-press anywhere opens settings. Swipe gestures do nothing.
@@ -226,7 +228,8 @@ tinted with `ColorFilter.mode(..., BlendMode.srcIn)`; see
 `assets/icons/NOTICE.md`. Sizes: 24 px on keycaps. Do not hand-draw new glyphs;
 add an asset from the same set so the 2 px line weight stays consistent.
 
-Keycaps: 74×56 for the pad, 118×52 for phone/camera, 88×52 for settings. Shell =
+Keycaps: 74×56 for the pad, 118×52 for phone/camera, 88×52 for settings. The
+page arrow is separated from the navigation cluster by 88 dp on both screens. Shell =
 1 dp outer frame in `muted`, 1 dp inner frame in `line`, 6% foreground wash;
 pressed = solid `fg` with `bg` content. Enter and page arrows fire on release;
 up/down fire on press and repeat. Every key claims `onLongPress` so the page's
