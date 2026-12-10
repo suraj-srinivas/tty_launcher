@@ -12,6 +12,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.TextPaint
@@ -20,6 +21,7 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewOutlineProvider
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.Space
 import kotlin.math.roundToInt
@@ -114,6 +116,10 @@ class KeycapView(
     private val icon: Bitmap = Icons.bitmap(context, glyph)
     private val corner = context.dp(8f)
     private val rect = RectF()
+    private val iconRect = RectF()
+    private val accentFilter = PorterDuffColorFilter(palette.accent, PorterDuff.Mode.SRC_IN)
+    private val fgFilter = PorterDuffColorFilter(palette.fg, PorterDuff.Mode.SRC_IN)
+    private val mutedFilter = PorterDuffColorFilter(palette.muted, PorterDuff.Mode.SRC_IN)
     private var pressed = false
 
     private val repeatRunnable = object : Runnable {
@@ -174,6 +180,19 @@ class KeycapView(
         return true
     }
 
+    override fun performAccessibilityAction(actionId: Int, arguments: Bundle?): Boolean {
+        // TalkBack activates a clickable View through ACTION_CLICK, which the
+        // default implementation routes to performClick(). A key's action is
+        // deliberately not tied to performClick(), because touch already fires
+        // it on down/up; so handle the accessibility click explicitly.
+        if (actionId == AccessibilityNodeInfo.ACTION_CLICK) {
+            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            action()
+            return true
+        }
+        return super.performAccessibilityAction(actionId, arguments)
+    }
+
     override fun onDetachedFromWindow() {
         handler.removeCallbacks(repeatRunnable)
         super.onDetachedFromWindow()
@@ -200,15 +219,13 @@ class KeycapView(
         val size = context.dp(iconSizeDp)
         val left = (w - size) / 2f
         val top = (h - size) / 2f
-        iconPaint.colorFilter = PorterDuffColorFilter(
-            when {
-                boxed -> palette.accent
-                pressed -> palette.fg
-                else -> palette.muted
-            },
-            PorterDuff.Mode.SRC_IN,
-        )
-        canvas.drawBitmap(icon, null, RectF(left, top, left + size, top + size), iconPaint)
+        iconPaint.colorFilter = when {
+            boxed -> accentFilter
+            pressed -> fgFilter
+            else -> mutedFilter
+        }
+        iconRect.set(left, top, left + size, top + size)
+        canvas.drawBitmap(icon, null, iconRect, iconPaint)
     }
 }
 
@@ -229,6 +246,7 @@ class HomeCardView(context: Context, private val palette: Palette) : View(contex
     private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val clipPath = Path()
     private val cardRect = RectF()
+    private val clipRect = RectF()
     private var rowHeight = context.textPx(palette, 16f) * 1.6f
 
     private var rows: List<FavoriteRow> = emptyList()
@@ -238,18 +256,31 @@ class HomeCardView(context: Context, private val palette: Palette) : View(contex
 
     init {
         setWillNotDraw(false)
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+
+    private fun updateAccessibility() {
+        val label = rows.getOrNull(selected)?.let { palette.label(it.label) }
+        contentDescription = if (label == null) {
+            "Favourites. No apps."
+        } else {
+            "Favourites. $label selected. ${rows.size} apps. Use the arrow keys to move and Enter to open."
+        }
     }
 
     fun setContent(rows: List<FavoriteRow>, selected: Int) {
         this.rows = rows
         this.selected = selected.coerceIn(0, (rows.size - 1).coerceAtLeast(0))
         offset = revealOffset(this.selected)
+        updateAccessibility()
         invalidate()
     }
 
     fun setSelected(index: Int, animate: Boolean = true) {
         val next = index.coerceIn(0, (rows.size - 1).coerceAtLeast(0))
         selected = next
+        updateAccessibility()
         if (height == 0) {
             // Called while the page is being rebuilt, before layout. Don't guess
             // a viewport from 0; reveal once the card has a real height.
@@ -304,7 +335,8 @@ class HomeCardView(context: Context, private val palette: Palette) : View(contex
         canvas.drawRoundRect(cardRect, context.dp(10f), context.dp(10f), framePaint)
 
         clipPath.reset()
-        clipPath.addRoundRect(RectF(0f, 0f, w, h), context.dp(9f), context.dp(9f), Path.Direction.CW)
+        clipRect.set(0f, 0f, w, h)
+        clipPath.addRoundRect(clipRect, context.dp(9f), context.dp(9f), Path.Direction.CW)
         val saved = canvas.save()
         canvas.clipPath(clipPath)
 
@@ -351,6 +383,7 @@ class BatteryMeterView(context: Context, private val palette: Palette) : View(co
         if (this.level == level && this.charging == charging) return
         this.level = level.coerceIn(0, 100)
         this.charging = charging
+        contentDescription = "Battery ${this.level} percent" + if (charging) ", charging" else ""
         // The meter's width depends on the percentage digits and the bolt.
         requestLayout()
         invalidate()
@@ -361,6 +394,10 @@ class BatteryMeterView(context: Context, private val palette: Palette) : View(co
     private val cellGap = context.dp(palette.scaled(1.5f))
     private val boltSpace = context.dp(palette.scaled(7f)) + context.dp(10f)
     private val boltHeight = context.dp(16f)
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val textHeight = text.fontMetrics.let { it.descent - it.ascent }
@@ -415,6 +452,7 @@ class ScanlineView(context: Context) : View(context) {
         setWillNotDraw(false)
         isClickable = false
         isFocusable = false
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
     override fun onDraw(canvas: Canvas) {

@@ -435,6 +435,8 @@ class AppsPage(
                         )
                         setPadding(0, if (row.first) 0 else context.dpI(16f), 0, context.dpI(4f))
                         text = "[${row.letter}]"
+                        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+                        contentDescription = "Section ${row.letter}"
                     }
                 }
                 is DisplayRow.App -> {
@@ -449,13 +451,12 @@ class AppsPage(
                         setPadding(0, 0, 0, 0)
                     }).apply {
                         layoutParams = AbsListView.LayoutParams(AbsListView.LayoutParams.MATCH_PARENT, rowHeightPx)
-                        text = if (isSelected) {
-                            "> ${palette.label(app.label)}"
-                        } else {
-                            "  ${palette.label(app.label)}"
-                        }
+                        val shown = palette.label(app.label)
+                        text = if (isSelected) "> $shown" else "  $shown"
                         setTextColor(if (isSelected) palette.accent else palette.fg)
                         typeface = palette.typeface(context, bold = isSelected)
+                        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+                        contentDescription = if (isSelected) "$shown, selected" else shown
                     }
                 }
             }

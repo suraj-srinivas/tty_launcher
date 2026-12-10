@@ -1,4 +1,4 @@
-# srj terminal phone — a native Android home screen
+# tty_ launcher — a native Android home screen
 
 A native Android launcher for the Galaxy S24: no app icons, no wallpaper behind
 the UI, no widgets. The interface is a terminal — a clock and battery bar, a
@@ -9,8 +9,8 @@ This branch is the **native Kotlin/View port** of the Flutter design. The app th
 inspired it (and the Flutter implementation it was ported from) is preserved on
 the `design/terminal-card` branch.
 
-- Package: `dev.ssrinivas.minimal_home` · label **srj terminal phone**
-- Status: **default home app** on the S24
+- Package: `dev.ssrinivas.minimal_home` · label **tty_ launcher**
+- Status: **default home app** on the S24 · Play package ready (account/hosting steps in [`store/`](./store/README.md))
 - Device: SM-S921U1 (Galaxy S24), Android 17 / API 37, 360×780 dp canvas
 - Local project: `~/Work/minimal_home`
 
@@ -89,16 +89,22 @@ Fonts and Lucide icon masks are bundled under
 ```bash
 export JAVA_HOME=$HOME/.local/opt/jdk17 ANDROID_HOME=$HOME/Android/Sdk PATH=$HOME/.local/bin:$PATH
 cd ~/Work/minimal_home/android
-./gradlew :app:assembleRelease          # ~3-6 s warm
-adb -s 192.168.1.126:43465 install -r app/build/outputs/apk/release/app-release.apk
+./gradlew :app:assembleDebug            # phone iteration (debug key, keeps data)
+./gradlew :app:assembleRelease          # signed APK (upload key) for emulator
+./gradlew :app:bundleRelease            # Play upload AAB
+adb -s 192.168.1.126:43465 install -r app/build/outputs/apk/debug/app-debug.apk
 adb -s 192.168.1.126:43465 shell am force-stop dev.ssrinivas.minimal_home
 adb -s 192.168.1.126:43465 shell am start -n dev.ssrinivas.minimal_home/.MainActivity
 ```
 
-The release build is **debug-signed on purpose**, matching the Flutter builds.
-Reinstalling then keeps app data (preset, favourites, overrides), the
-default-home assignment and the wallpaper permission grant. Do not change the
-application id casually.
+Release builds use the Play upload key from `android/keystore.properties`
+(gitignored). Without that file they fall back to the debug key so CI still
+builds. The phone's current sideload is debug-signed: keep using
+`assembleDebug` for it, or uninstall it once to install the Play build. Do not
+change the application id casually.
+
+Publishing assets, signing notes and the Play Console checklist live in
+[`store/README.md`](./store/README.md).
 
 Wireless ADB: `adb connect 192.168.1.126:43465`. If pairing expired, re-pair and
 find ports with `adb mdns services` (`_adb-tls-pairing._tcp`, then
@@ -122,15 +128,18 @@ when available; rendering is SwiftShader so no display is required.
 
 ```bash
 scripts/emulator.sh start       # boot if needed (~40 s cold)
-scripts/emulator.sh smoke       # build, install, launch, assert the UI
+scripts/emulator.sh smoke       # build APK, install, launch, assert the UI
+scripts/emulator.sh bundle      # build AAB, validate + install split APKs, assert
 scripts/emulator.sh screenshot  # /tmp/opencode/emulator/screen.png
 scripts/emulator.sh stop
 ```
 
-`smoke` resets app data to defaults, then verifies the home keys, apps page,
-search field/list, settings sheet and favourites editor, taking screenshots to
-`/tmp/opencode/emulator/`. Taps come from live UIAutomator bounds
-(`scripts/ui.py`), so it also works on the phone's 3-button navigation.
+`smoke` and `bundle` reset app data to defaults, then verify the home keys, apps
+page, search field/list, settings sheet and favourites editor, taking
+screenshots to `/tmp/opencode/emulator/`. Taps come from live UIAutomator
+bounds (`scripts/ui.py`), so the same checks work with the emulator's gesture
+nav and the phone's 3-button nav. `bundle` needs `bundletool` at
+`~/.local/opt/bundletool.jar`.
 
 Use the emulator for **layout, interaction and regression checks**. It cannot
 reproduce your installed app set, Samsung One UI behaviour, real battery /

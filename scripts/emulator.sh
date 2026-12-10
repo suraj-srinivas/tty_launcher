@@ -67,9 +67,39 @@ start() {
 
 install_apk() {
     (cd "$ROOT/android" && ./gradlew :app:assembleRelease --console=plain >/dev/null)
-    adb -s "$SERIAL" install -r "$APK" >/dev/null
-    # Deterministic state: fresh prefs, then make the launcher the home app.
-    adb -s "$SERIAL" shell pm clear dev.ssrinivas.minimal_home >/dev/null
+    # A changed signing key (debug -> upload) requires a fresh install.
+    adb -s "$SERIAL" uninstall dev.ssrinivas.minimal_home >/dev/null 2>&1 || true
+    adb -s "$SERIAL" install "$APK" >/dev/null
+    adb -s "$SERIAL" shell cmd package set-home-activity dev.ssrinivas.minimal_home/.MainActivity >/dev/null 2>&1 || true
+}
+
+install_bundle() {
+    local props="$ROOT/android/keystore.properties"
+    if [ ! -f "$props" ]; then
+        echo "keystore.properties missing; cannot test a Play-signed bundle" >&2
+        exit 1
+    fi
+    (cd "$ROOT/android" && ./gradlew :app:bundleRelease --console=plain >/dev/null)
+    local aab="$ROOT/android/app/build/outputs/bundle/release/app-release.aab"
+    local bundle_jar="${BUNDLETOOL:-$HOME/.local/opt/bundletool.jar}"
+    if [ ! -f "$bundle_jar" ]; then
+        echo "bundletool missing at $bundle_jar" >&2
+        exit 1
+    fi
+    local store pass alias keypass
+    store="$(sed -n 's/^storeFile=//p' "$props")"
+    pass="$(sed -n 's/^storePassword=//p' "$props")"
+    alias="$(sed -n 's/^keyAlias=//p' "$props")"
+    keypass="$(sed -n 's/^keyPassword=//p' "$props")"
+    rm -rf "$OUT/bundle" && mkdir -p "$OUT/bundle"
+    (cd "$ROOT" && java -jar "$bundle_jar" validate --bundle="$aab")
+    (cd "$ROOT" && java -jar "$bundle_jar" build-apks \
+        --bundle="$aab" \
+        --output="$OUT/bundle/app.apks" \
+        --ks="$store" --ks-key-alias="$alias" \
+        --ks-pass="pass:$pass" --key-pass="pass:$keypass")
+    adb -s "$SERIAL" uninstall dev.ssrinivas.minimal_home >/dev/null 2>&1 || true
+    java -jar "$bundle_jar" install-apks --apks="$OUT/bundle/app.apks" --device-id="$SERIAL" >/dev/null
     adb -s "$SERIAL" shell cmd package set-home-activity dev.ssrinivas.minimal_home/.MainActivity >/dev/null 2>&1 || true
 }
 
@@ -96,10 +126,7 @@ shot() {
     echo "screenshot: $OUT/$1.png"
 }
 
-smoke() {
-    start
-    install_apk
-    launch
+run_checks() {
 
     assert_ui 'content-desc="up"'
     assert_ui 'content-desc="enter"'
@@ -162,6 +189,20 @@ smoke() {
     echo "smoke OK"
 }
 
+smoke() {
+    start
+    install_apk
+    launch
+    run_checks
+}
+
+bundle() {
+    start
+    install_bundle
+    launch
+    run_checks
+}
+
 case "${1:-smoke}" in
     start) start ;;
     stop)
@@ -172,8 +213,9 @@ case "${1:-smoke}" in
     launch) launch ;;
     screenshot) shot "${2:-screen}" ;;
     smoke) smoke ;;
+    bundle) bundle ;;
     *)
-        echo "usage: $0 [start|stop|install|launch|smoke|screenshot]" >&2
+        echo "usage: $0 [start|stop|install|bundle|launch|smoke|screenshot]" >&2
         exit 2
         ;;
 esac

@@ -1,4 +1,4 @@
-# AGENTS.md — srj terminal phone (native Android)
+# AGENTS.md — tty_ launcher (native Android)
 
 Handoff notes for anyone picking this up. Written from the state of the S24 as of
 2026-12-09. If something here disagrees with the device or the code, trust the
@@ -32,12 +32,15 @@ battery bar, a pad-driven list of favourite apps, and a searchable alphabetical
 app list. No app icons, no wallpaper behind the UI, no widgets. Small Lucide
 pictograms are used only on the control keys.
 
-- Package: `dev.ssrinivas.minimal_home` (label **srj terminal phone**)
+- Package: `dev.ssrinivas.minimal_home` (label **tty_ launcher**)
 - Local project: `~/Work/minimal_home`
 - Repo: `github.com/suraj-srinivas/srj-terminal-phone` (private)
 - **Installed and set as the default home app**
-- The APK is debug-signed in both build types, deliberately, so reinstall keeps
-  data, the default-home assignment and the wallpaper permission.
+- Play upload key: `~/.android-keystores/srj-terminal-upload.jks`, alias
+  `upload`, credentials in gitignored `android/keystore.properties`.
+- The phone currently runs a debug-signed sideload (so `assembleDebug` updates
+  it). Release/AAB builds use the upload key; installing those over the debug
+  build requires an uninstall.
 
 ## 2. Versions / history
 
@@ -74,18 +77,22 @@ measurements. `KEYCODE_WAKEUP` only lights the lock screen.
 ```bash
 export JAVA_HOME=$HOME/.local/opt/jdk17 ANDROID_HOME=$HOME/Android/Sdk PATH=$HOME/.local/bin:$PATH
 cd ~/Work/minimal_home/android
-./gradlew :app:assembleDebug      # fast iteration
-./gradlew :app:assembleRelease    # final
-adb -s 192.168.1.126:43465 install -r app/build/outputs/apk/release/app-release.apk
+./gradlew :app:assembleDebug      # phone iteration (debug key, keeps data)
+./gradlew :app:assembleRelease    # signed APK for the emulator
+./gradlew :app:bundleRelease      # Play upload AAB
+adb -s 192.168.1.126:43465 install -r app/build/outputs/apk/debug/app-debug.apk
 adb -s 192.168.1.126:43465 shell am force-stop dev.ssrinivas.minimal_home
 adb -s 192.168.1.126:43465 shell am start -n dev.ssrinivas.minimal_home/.MainActivity
 ```
+
+Play release details and the Console checklist: `store/README.md`.
 
 ### Emulator workflow
 
 ```bash
 scripts/emulator.sh start       # boot terminal_s24 if needed
-scripts/emulator.sh smoke       # build + install + assert home/apps/settings/editor
+scripts/emulator.sh smoke       # build APK + install + assert all screens
+scripts/emulator.sh bundle      # build AAB + bundletool split install + assert
 scripts/emulator.sh screenshot  # /tmp/opencode/emulator/screen.png
 scripts/emulator.sh stop
 ```
@@ -109,8 +116,9 @@ Revert to the previous launcher (minimalist phone, still installed):
 **Reinstalling keeps app data and the default-home assignment. Do not change the
 application id casually — it looks like a new app and resets both.**
 
-APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
-(`am start -W`), warm ~79 ms. Foreground PSS: **~81 MB** (Flutter was ~141 MB).
+APK size: **~2.6 MB release**; Play AAB: **~1.2 MB**. Cold start on the S24:
+**~116–125 ms** release (`am start -W`), warm ~79 ms. Foreground PSS: **~81 MB**
+(Flutter was ~141 MB).
 
 ## 5. What the current build does
 
@@ -177,6 +185,10 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   renders the preset background (+ scanlines on phosphor presets, no text) and
   applies it to `FLAG_SYSTEM`/`FLAG_LOCK`. One UI keeps its own clock.
 - Presets: see §7.
+- Play Store package/listing/signing details: `store/README.md`. The app is
+  portrait-first; exclude tablets/Chromebooks in Play Console until a responsive
+  large-screen layout exists. Android 16 may ignore the portrait lock on large
+  screens.
 
 ## 6. Code map
 
@@ -312,10 +324,14 @@ JetBrains Mono OFL, VT323 OFL, IBM Plex Mono OFL, Ubuntu Mono UFL. Icons:
     home must not trigger a fresh measure/layout path.
 19. **The home clock handler is gated by `pageIndex == 0`.** Don't tick an
     offstage header; update it immediately when returning home.
-20. **Measure coordinates; don't eyeball.** Screenshots are 1080×2340; visual
+20. **A debug-signed install cannot be updated by an upload-signed build.** The
+    signatures differ. Use `assembleDebug` for the phone, or uninstall once to
+    move to the Play build. `scripts/emulator.sh` uninstalls first for this
+    reason.
+21. **Measure coordinates; don't eyeball.** Screenshots are 1080×2340; visual
     estimates were repeatedly ~100 px off. Use `uiautomator dump` for bounds.
     `adb shell input tap` pacing: use 0.7–1 s between scripted taps.
-21. **The emulator uses gesture navigation; the phone uses 3-button.** The nav
+22. **The emulator uses gesture navigation; the phone uses 3-button.** The nav
     inset changes, so absolute tap coordinates drift by ~24 dp. Use
     `scripts/ui.py`, which parses the current `uiautomator` bounds, instead of
     fixed points for emulator tests.

@@ -1,5 +1,6 @@
 package dev.ssrinivas.minimal_home
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
 import android.app.WallpaperManager
@@ -131,6 +132,7 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    @SuppressLint("GestureBackNavigation")
     @Deprecated("Launcher back never leaves the app; it only returns to screen 1.")
     override fun onBackPressed() = handleBack()
 
@@ -497,7 +499,7 @@ class MainActivity : Activity() {
             openHomeSettings()
         })
         content.addView(View(this), LinearLayout.LayoutParams(1, dpI(18f)))
-        content.addView(labelView("srj terminal phone", palette.muted, 11f, letterSpacing = 0.055f))
+        content.addView(labelView("tty_ launcher", palette.muted, 11f, letterSpacing = 0.055f))
         return content
     }
 
@@ -528,6 +530,8 @@ class MainActivity : Activity() {
                 setStroke(dpI(1f), if (selected) palette.fg else palette.line)
             }
             isClickable = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            contentDescription = if (selected) "$id preset, selected" else "$id preset"
             setOnClickListener { onClick() }
         }
 
@@ -544,6 +548,7 @@ class MainActivity : Activity() {
             typeface = palette.typeface(this@MainActivity)
             setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(palette, 17f))
             includeFontPadding = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         val end = TextView(this).apply {
             text = trailing
@@ -551,9 +556,12 @@ class MainActivity : Activity() {
             typeface = palette.typeface(this@MainActivity)
             setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(palette, 15f))
             includeFontPadding = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         row.addView(title, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         row.addView(end, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        row.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        row.contentDescription = "$label, $trailing"
         return row
     }
 
@@ -679,6 +687,7 @@ class MainActivity : Activity() {
                     typeface = p.typeface(context)
                     setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(p, 18f))
                     includeFontPadding = false
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }
                 val dot = View(context).apply {
                     background = GradientDrawable().apply {
@@ -686,6 +695,7 @@ class MainActivity : Activity() {
                         setColor(p.fg)
                     }
                     visibility = View.GONE
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }
                 row.addView(label, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
                 row.addView(dot, LinearLayout.LayoutParams(dpI(5f), dpI(5f)).apply { gravity = Gravity.CENTER_VERTICAL })
@@ -700,6 +710,7 @@ class MainActivity : Activity() {
             holder.label.text = app.label
             holder.label.setTextColor(if (isSelected) p.fg else p.muted)
             holder.dot.visibility = if (isSelected) View.VISIBLE else View.GONE
+            row.contentDescription = if (isSelected) "${app.label}, favourite" else app.label
             row.setOnClickListener {
                 if (!selected.remove(app.packageName)) selected.add(app.packageName)
                 notifyDataSetChanged()
