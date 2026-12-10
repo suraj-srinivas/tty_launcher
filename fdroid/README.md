@@ -30,6 +30,9 @@ signing key, AAB or upload step in this project.
 5. Make sure `versionCode` and `versionName` in
    `android/app/build.gradle.kts` match the metadata, and add
    `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
+6. Put the **full commit hash** of the tagged commit in `Builds.commit`, not the
+   tag name. F-Droid rejects tags and branches in a hand-written recipe. Use
+   `git rev-parse v1.0.0^{commit}`.
 
 ## Submit the metadata
 
