@@ -114,6 +114,29 @@ adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c 
 Revert: **Settings → Apps → Choose default apps → Home app → minimalist phone**
 (`com.qqlabs.minimalistlauncher`).
 
+## Emulator (no phone needed)
+
+A headless AVD is installed on this machine: `terminal_s24`, API 36 Google APIs,
+x86_64, 1080×2340 @ 480 dpi — the same 360×780 dp canvas as the S24. KVM is used
+when available; rendering is SwiftShader so no display is required.
+
+```bash
+scripts/emulator.sh start       # boot if needed (~40 s cold)
+scripts/emulator.sh smoke       # build, install, launch, assert the UI
+scripts/emulator.sh screenshot  # /tmp/opencode/emulator/screen.png
+scripts/emulator.sh stop
+```
+
+`smoke` resets app data to defaults, then verifies the home keys, apps page,
+search field/list, settings sheet and favourites editor, taking screenshots to
+`/tmp/opencode/emulator/`. Taps come from live UIAutomator bounds
+(`scripts/ui.py`), so it also works on the phone's 3-button navigation.
+
+Use the emulator for **layout, interaction and regression checks**. It cannot
+reproduce your installed app set, Samsung One UI behaviour, real battery /
+keyguard / wallpaper handling, process residency, or meaningful cold-start and
+PSS numbers. Those still require the S24.
+
 ## Preferences (`SharedPreferences`, app-private)
 
 The native build reads and writes the same store as the Flutter build

@@ -59,6 +59,7 @@ pictograms are used only on the control keys.
 | Java | `~/.local/opt/jdk17` |
 | Android SDK | `~/Android/Sdk` (platform 36, build-tools 36.x) |
 | Build | AGP 9.3.1 (built-in Kotlin), Gradle 9.5.0, `minSdk 30`, `target/compileSdk 36` |
+| Emulator | AVD `terminal_s24`: API 36 `google_apis/x86_64`, 1080×2340 @ 480 dpi (360×780 dp), KVM + SwiftShader |
 
 Wireless debugging pairing expires: the pairing port is random each time it is
 opened. Re-pair with a fresh code and find the ports via `adb mdns services`
@@ -79,6 +80,20 @@ adb -s 192.168.1.126:43465 install -r app/build/outputs/apk/release/app-release.
 adb -s 192.168.1.126:43465 shell am force-stop dev.ssrinivas.minimal_home
 adb -s 192.168.1.126:43465 shell am start -n dev.ssrinivas.minimal_home/.MainActivity
 ```
+
+### Emulator workflow
+
+```bash
+scripts/emulator.sh start       # boot terminal_s24 if needed
+scripts/emulator.sh smoke       # build + install + assert home/apps/settings/editor
+scripts/emulator.sh screenshot  # /tmp/opencode/emulator/screen.png
+scripts/emulator.sh stop
+```
+
+`smoke` runs `pm clear` on the emulator first, so every run starts from the green
+preset and seeded favourites. Taps use live `uiautomator` bounds via
+`scripts/ui.py`, not hard-coded coordinates. Use it for functional regression;
+never for performance claims (the emulator is not the S24).
 
 Set as home app (already set; after a reset):
 
@@ -300,6 +315,10 @@ JetBrains Mono OFL, VT323 OFL, IBM Plex Mono OFL, Ubuntu Mono UFL. Icons:
 20. **Measure coordinates; don't eyeball.** Screenshots are 1080×2340; visual
     estimates were repeatedly ~100 px off. Use `uiautomator dump` for bounds.
     `adb shell input tap` pacing: use 0.7–1 s between scripted taps.
+21. **The emulator uses gesture navigation; the phone uses 3-button.** The nav
+    inset changes, so absolute tap coordinates drift by ~24 dp. Use
+    `scripts/ui.py`, which parses the current `uiautomator` bounds, instead of
+    fixed points for emulator tests.
 
 ## 10. Verifying without eyes on the screen
 
@@ -314,9 +333,13 @@ adb -s $D shell dumpsys meminfo dev.ssrinivas.minimal_home | sed -n '1,45p'
 adb -s $D shell am start -W -n dev.ssrinivas.minimal_home/.MainActivity
 ```
 
+The quickest functional gate is `scripts/emulator.sh smoke`; it writes home,
+apps, search, settings and editor screenshots to `/tmp/opencode/emulator/`.
+
 `am start -W` after a force-stop reports cold start; warm start is the same
 command with the process alive. Foreground PSS settles after a few seconds; a
 reading taken mid-launch can include transient allocations and is not meaningful.
+Do not benchmark on the emulator; use the S24.
 
 ## 11. Resource rules (keep it lean)
 
