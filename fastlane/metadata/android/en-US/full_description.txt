@@ -11,7 +11,7 @@ WHAT YOU GET
 - A boxed favourites drawer. Move with up/down, open with enter, repeat by
   holding the key.
 - An alphabetical app drawer with live search and a blinking block caret.
-- Six presets: green, amber, DOS, Solarized, Ubuntu, and Paper.
+- Six presets: Solarized (the default), green, amber, DOS, Ubuntu, and Paper.
 - An optional lock-screen wallpaper generated from the active preset.
 - Phone and camera keycaps that fall back to the app drawer when a matching
   app is not installed.

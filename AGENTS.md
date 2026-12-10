@@ -143,7 +143,8 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   Haptics: selection click per initial step, light impact for enter/actions.
 - Bottom: icon keycaps **phone** and **camera** (150×60 dp). Missing
   dialer/camera falls back to opening the apps page.
-- Long-press anywhere (except keys) opens settings. Swipe gestures do nothing.
+- Hold still anywhere (except keys) and release to open settings. Swipes never
+  open settings; the stationary-hold detector waits for ACTION_UP.
 
 ### Screen 2 — apps
 
@@ -184,7 +185,7 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
 - The lock screen cannot be restyled by a launcher. *lock screen wallpaper*
   renders the preset background (+ scanlines on phosphor presets, no text) and
   applies it to `FLAG_SYSTEM`/`FLAG_LOCK`. One UI keeps its own clock.
-- Presets: see §7.
+- Presets: see §8. Solarized is the fresh-install default.
 - F-Droid metadata: `fdroid/metadata/dev.ssrinivas.minimal_home.yml`; listing
   text and screenshots: `fastlane/`. The app is portrait-first; a responsive
   large-screen layout is a future improvement (Android 16 may ignore the
@@ -240,12 +241,14 @@ The device currently has extra user entries: Messages, Settings, Slack, Chrome.
 | `green` | `#000` / `#33FF33` | JetBrains Mono | `>` | CRT scanlines |
 | `amber` | `#000` / `#FFB000` | IBM Plex Mono | `»` | CRT scanlines |
 | `dos` | `#080808` / `#E8E8E8` | VT323 | `>` | 1.05 scale, uppercase, scanlines |
-| `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` | blue accent |
+| `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` | blue accent, **default** |
 | `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | orange accent, lowercase listing |
 | `paper` | `#F4F2ED` / `#121211` | JetBrains Mono | — | light mode |
 
 Selection on both screens is accent `> app` text; only the search field has a
-blinking block caret.
+blinking block caret. `TerminalStyle.byId(null)` and `Palette` fall back to
+Solarized, so a fresh install starts on it. The app icon uses `#002B36` with a
+`#268BD2` prompt and `#93A1A1` underscore.
 
 Typography: clock 56 sp bold; date/battery 14 sp; app rows 16 sp at 1.6 line
 height on both screens; headers 11 sp; 16 dp side padding on both screens. Home
@@ -328,10 +331,17 @@ JetBrains Mono OFL, VT323 OFL, IBM Plex Mono OFL, Ubuntu Mono UFL. Icons:
     testers use the debug APK; `assembleRelease` is unsigned for F-Droid, which
     signs with its own key. Installing an F-Droid build over the debug sideload
     requires an uninstall. `scripts/emulator.sh` uninstalls before installing.
-21. **Measure coordinates; don't eyeball.** Screenshots are 1080×2340; visual
+21. **Do not use `View.setOnLongClickListener` for the home screen.** A slow
+    swipe can sit inside the platform's long-press timeout before its first move,
+    so the settings sheet opened from swipes. `HomePage.onTouchEvent` tracks the
+    down point and only opens settings on release if the whole touch stayed
+    inside touch slop (`longPressMs = 600`, `scaledTouchSlop`). The emulator
+    smoke test asserts a 700 ms diagonal swipe does nothing and a stationary
+    800 ms hold opens settings.
+22. **Measure coordinates; don't eyeball.** Screenshots are 1080×2340; visual
     estimates were repeatedly ~100 px off. Use `uiautomator dump` for bounds.
     `adb shell input tap` pacing: use 0.7–1 s between scripted taps.
-22. **The emulator uses gesture navigation; the phone uses 3-button.** The nav
+23. **The emulator uses gesture navigation; the phone uses 3-button.** The nav
     inset changes, so absolute tap coordinates drift by ~24 dp. Use
     `scripts/ui.py`, which parses the current `uiautomator` bounds, instead of
     fixed points for emulator tests.

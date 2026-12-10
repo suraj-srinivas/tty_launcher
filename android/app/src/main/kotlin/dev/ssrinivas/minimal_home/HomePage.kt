@@ -1,8 +1,11 @@
 package dev.ssrinivas.minimal_home
 
 import android.content.Context
+import android.os.SystemClock
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -32,14 +35,22 @@ class HomePage(
     val card = HomeCardView(context, palette)
 
     private var selected = 0
+    private val longPressMs = 600L
+
+    // Long-press-to-settings is deliberately detected on release, not with
+    // View.setOnLongClickListener. A slow swipe can sit still long enough to
+    // trip the platform's 500 ms long-press timer before its first move; this
+    // version only opens settings when the whole touch stayed inside touch
+    // slop, so a swipe can never open the sheet.
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private var touchDownAt = 0L
+    private var touchDownX = 0f
+    private var touchDownY = 0f
+    private var touchMoved = false
+    private var touchTracking = false
 
     init {
         setBackgroundColor(palette.bg)
-        isLongClickable = true
-        setOnLongClickListener {
-            onSettings()
-            true
-        }
 
         val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         column.setPadding(context.dpI(16f), 0, context.dpI(16f), context.dpI(8f))
@@ -129,6 +140,51 @@ class HomePage(
         column.addView(bottom, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, context.dpI(60f)))
 
         column.addView(View(context), LinearLayout.LayoutParams(1, context.dpI(16f)))
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touchTracking = true
+                touchMoved = false
+                touchDownAt = SystemClock.uptimeMillis()
+                touchDownX = event.x
+                touchDownY = event.y
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (touchTracking && !touchMoved) {
+                    val dx = event.x - touchDownX
+                    val dy = event.y - touchDownY
+                    if (dx * dx + dy * dy > touchSlop * touchSlop) touchMoved = true
+                }
+                return true
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                touchMoved = true
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                val held = SystemClock.uptimeMillis() - touchDownAt
+                val wasTracking = touchTracking
+                touchTracking = false
+                if (!touchMoved) {
+                    val dx = event.x - touchDownX
+                    val dy = event.y - touchDownY
+                    if (dx * dx + dy * dy > touchSlop * touchSlop) touchMoved = true
+                }
+                if (wasTracking && !touchMoved && held >= longPressMs) {
+                    performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                    onSettings()
+                }
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                touchTracking = false
+                return true
+            }
+        }
+        return super.onTouchEvent(event)
     }
 
     fun setFavorites(rows: List<FavoriteRow>) {

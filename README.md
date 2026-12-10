@@ -65,9 +65,10 @@ stock system launcher.
   keyboard.
 - **Bottom keys** — phone and camera are wide icon keycaps. A missing
   dialer/camera opens the apps screen instead.
-- **Settings** (long-press anywhere, or the settings key) — preset picker,
-  lock-screen wallpaper, favourites editor, shortcut to the system Home-app
-  setting.
+- **Settings** (hold still on the home screen until release, or the settings
+  key) — preset picker, lock-screen wallpaper, favourites editor, shortcut to
+  the system Home-app setting. Swipes never open settings. **Solarized is the
+  default on a fresh install.**
 - Back never exits the launcher: from screen 2 it returns to screen 1, and from
   the favourites editor it discards the edit. Page swipes and list taps are
   disabled by design.
@@ -84,8 +85,9 @@ stock system launcher.
 | `paper` | `#F4F2ED` / `#121211` | JetBrains Mono | — |
 
 Selection on both screens is accent `> app` text; the search field keeps a
-blinking block caret. Fonts and Lucide icon masks are bundled under
-`android/app/src/main/assets/` with their licences.
+blinking block caret. **Solarized is the default preset**, and the app icon uses
+its base03 background, blue prompt and base1 underscore. Fonts and Lucide icon
+masks are bundled under `android/app/src/main/assets/` with their licences.
 
 ## Build
 

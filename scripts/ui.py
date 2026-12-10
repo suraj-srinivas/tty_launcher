@@ -71,6 +71,13 @@ def main():
             print(f"assert failed: {needle}", file=sys.stderr)
             sys.exit(1)
         print("ok")
+    elif command == "assert-absent":
+        needle = sys.argv[3]
+        xml = dump(serial)
+        if needle in xml:
+            print(f"assert-absent failed: {needle}", file=sys.stderr)
+            sys.exit(1)
+        print("ok")
     elif command == "tap-desc":
         desc = sys.argv[3]
         tap(serial, find(serial, "content-desc", desc), f"content-desc={desc}")

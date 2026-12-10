@@ -98,9 +98,10 @@ data class TerminalStyle(
 
         val all = listOf(green, amber, dos, solarized, ubuntu)
 
+        /** Solarized is the default for a fresh install. */
         fun byId(id: String?): TerminalStyle {
             val wanted = if (id == "vt220") "dos" else id
-            return all.firstOrNull { it.id == wanted } ?: green
+            return all.firstOrNull { it.id == wanted } ?: solarized
         }
     }
 }
@@ -110,7 +111,7 @@ data class TerminalStyle(
  * accent falls back to the foreground in paper mode so white glyphs don't
  * vanish on cream.
  */
-class Palette(val light: Boolean, val style: TerminalStyle) {
+class Palette(val light: Boolean, val style: TerminalStyle = TerminalStyle.solarized) {
     val bg: Int = if (light) 0xFFF4F2ED.toInt() else style.bg
     val fg: Int = if (light) 0xFF121211.toInt() else style.fg
     val muted: Int = if (light) 0xFF8C877D.toInt() else style.muted
