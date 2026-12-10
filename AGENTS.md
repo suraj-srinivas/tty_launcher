@@ -4,9 +4,10 @@ Handoff notes for anyone picking this up. Written from the state of the S24 as o
 2026-12-09. If something here disagrees with the device or the code, trust the
 device/code and update this file.
 
-This branch is the **native Kotlin/View port**. The Flutter implementation it was
-ported from is preserved on `design/terminal-card`; this branch has no Flutter
-toolchain, engine or Dart sources.
+This branch is the **native Kotlin/View port**, released under the **MIT**
+license. The Flutter implementation it was ported from is preserved on
+`design/terminal-card`; this branch has no Flutter toolchain, engine or Dart
+sources. F-Droid metadata lives in `fdroid/`; listing assets in `fastlane/`.
 
 ---
 
@@ -16,14 +17,14 @@ When you change behaviour, update this file and `README.md` in the same commit:
 
 | Change | Update |
 |---|---|
-| preset / palette / font / prompt | §7 + README **Presets** |
-| typography, spacing, keycaps | §7 + README **How it works** |
-| build, device, ADB, install | §2 / §3 |
-| a new trap or bug fix | §8 |
-| timers, polling, reloads | §10 |
-| screens/gestures/behaviour | §4 + README **How it works** |
+| preset / palette / font / prompt | §8 + README **Presets** |
+| typography, spacing, keycaps | §8 + README **How it works** |
+| build, device, ADB, install | §3 / §4 |
+| a new trap or bug fix | §9 |
+| timers, polling, reloads | §11 |
+| screens/gestures/behaviour | §5 + README **How it works** |
 
-CI (`.github/workflows/ci.yml`) runs the release Gradle build on every push/PR.
+CI (`.github/workflows/ci.yml`) builds debug + unsigned release and runs lint on every push/PR.
 
 ## 1. What this is
 
@@ -33,21 +34,20 @@ app list. No app icons, no wallpaper behind the UI, no widgets. Small Lucide
 pictograms are used only on the control keys.
 
 - Package: `dev.ssrinivas.minimal_home` (label **tty_ launcher**)
+- License: **MIT** (see `LICENSE`); fonts/icons under OFL/UFL/ISC
 - Local project: `~/Work/minimal_home`
-- Repo: `github.com/suraj-srinivas/srj-terminal-phone` (private)
-- **Installed and set as the default home app**
-- Play upload key: `~/.android-keystores/srj-terminal-upload.jks`, alias
-  `upload`, credentials in gitignored `android/keystore.properties`.
-- The phone currently runs a debug-signed sideload (so `assembleDebug` updates
-  it). Release/AAB builds use the upload key; installing those over the debug
-  build requires an uninstall.
+- Repo: `github.com/suraj-srinivas/srj-terminal-phone`
+- **Installed and set as the default home app** on the development S24
+- The phone runs a debug-signed sideload, so `assembleDebug` updates it. Release
+  APKs are intentionally unsigned for F-Droid; installing an F-Droid build over
+  the sideload requires an uninstall.
 
 ## 2. Versions / history
 
-- **`native/android`** — this port; plain Android Views, framework only.
+- **`main`** — the open-source native app (this port); plain Android Views.
 - **`design/terminal-card`** — the Flutter branch this was ported from; kept for
   design reference and history.
-- `main` is the shipping line. Once this branch lands, `main` is native.
+- **`v1.0.0`** — first open-source/F-Droid release.
 - `tag v1.0-standard` — the original slate "minimalist phone" rebuild.
 
 ## 3. Device + environment
@@ -58,7 +58,7 @@ pictograms are used only on the control keys.
 | OS | Android 17 / API 37, One UI |
 | ABI | `arm64-v8a` |
 | Panel | 1080×2340 @ 480 dpi → **360×780 dp canvas**, dpr 3.0 |
-| ADB | wireless, `192.168.1.126:43465` |
+| ADB | wireless; use `adb connect <phone-ip>:<port>` |
 | Java | `~/.local/opt/jdk17` |
 | Android SDK | `~/Android/Sdk` (platform 36, build-tools 36.x) |
 | Build | AGP 9.3.1 (built-in Kotlin), Gradle 9.5.0, `minSdk 30`, `target/compileSdk 36` |
@@ -77,27 +77,28 @@ measurements. `KEYCODE_WAKEUP` only lights the lock screen.
 ```bash
 export JAVA_HOME=$HOME/.local/opt/jdk17 ANDROID_HOME=$HOME/Android/Sdk PATH=$HOME/.local/bin:$PATH
 cd ~/Work/minimal_home/android
-./gradlew :app:assembleDebug      # phone iteration (debug key, keeps data)
-./gradlew :app:assembleRelease    # signed APK for the emulator
-./gradlew :app:bundleRelease      # Play upload AAB
-adb -s 192.168.1.126:43465 install -r app/build/outputs/apk/debug/app-debug.apk
-adb -s 192.168.1.126:43465 shell am force-stop dev.ssrinivas.minimal_home
-adb -s 192.168.1.126:43465 shell am start -n dev.ssrinivas.minimal_home/.MainActivity
+./gradlew :app:assembleDebug      # signed with the debug key; local testing
+./gradlew :app:assembleRelease    # unsigned APK for F-Droid-style signing
+./gradlew :app:lintRelease
+D=<phone-ip>:<port>
+adb -s "$D" install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s "$D" shell am force-stop dev.ssrinivas.minimal_home
+adb -s "$D" shell am start -n dev.ssrinivas.minimal_home/.MainActivity
 ```
 
-Play release details and the Console checklist: `store/README.md`.
+The release APK is **unsigned on purpose**; F-Droid signs its own build. Do not
+add a signing config or commit a keystore.
 
 ### Emulator workflow
 
 ```bash
 scripts/emulator.sh start       # boot terminal_s24 if needed
-scripts/emulator.sh smoke       # build APK + install + assert all screens
-scripts/emulator.sh bundle      # build AAB + bundletool split install + assert
+scripts/emulator.sh smoke       # build debug APK + install + assert all screens
 scripts/emulator.sh screenshot  # /tmp/opencode/emulator/screen.png
 scripts/emulator.sh stop
 ```
 
-`smoke` runs `pm clear` on the emulator first, so every run starts from the green
+`smoke` uninstalls/reinstalls the debug app, so every run starts from the green
 preset and seeded favourites. Taps use live `uiautomator` bounds via
 `scripts/ui.py`, not hard-coded coordinates. Use it for functional regression;
 never for performance claims (the emulator is not the S24).
@@ -116,9 +117,8 @@ Revert to the previous launcher (minimalist phone, still installed):
 **Reinstalling keeps app data and the default-home assignment. Do not change the
 application id casually — it looks like a new app and resets both.**
 
-APK size: **~2.6 MB release**; Play AAB: **~1.2 MB**. Cold start on the S24:
-**~116–125 ms** release (`am start -W`), warm ~79 ms. Foreground PSS: **~81 MB**
-(Flutter was ~141 MB).
+APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
+(`am start -W`), warm ~79 ms. Foreground PSS: **~81 MB** (Flutter was ~141 MB).
 
 ## 5. What the current build does
 
@@ -185,10 +185,10 @@ APK size: **~2.6 MB release**; Play AAB: **~1.2 MB**. Cold start on the S24:
   renders the preset background (+ scanlines on phosphor presets, no text) and
   applies it to `FLAG_SYSTEM`/`FLAG_LOCK`. One UI keeps its own clock.
 - Presets: see §7.
-- Play Store package/listing/signing details: `store/README.md`. The app is
-  portrait-first; exclude tablets/Chromebooks in Play Console until a responsive
-  large-screen layout exists. Android 16 may ignore the portrait lock on large
-  screens.
+- F-Droid metadata: `fdroid/metadata/dev.ssrinivas.minimal_home.yml`; listing
+  text and screenshots: `fastlane/`. The app is portrait-first; a responsive
+  large-screen layout is a future improvement (Android 16 may ignore the
+  portrait lock on large screens).
 
 ## 6. Code map
 
@@ -324,10 +324,10 @@ JetBrains Mono OFL, VT323 OFL, IBM Plex Mono OFL, Ubuntu Mono UFL. Icons:
     home must not trigger a fresh measure/layout path.
 19. **The home clock handler is gated by `pageIndex == 0`.** Don't tick an
     offstage header; update it immediately when returning home.
-20. **A debug-signed install cannot be updated by an upload-signed build.** The
-    signatures differ. Use `assembleDebug` for the phone, or uninstall once to
-    move to the Play build. `scripts/emulator.sh` uninstalls first for this
-    reason.
+20. **Debug, release and F-Droid builds have different signatures.** Local
+    testers use the debug APK; `assembleRelease` is unsigned for F-Droid, which
+    signs with its own key. Installing an F-Droid build over the debug sideload
+    requires an uninstall. `scripts/emulator.sh` uninstalls before installing.
 21. **Measure coordinates; don't eyeball.** Screenshots are 1080×2340; visual
     estimates were repeatedly ~100 px off. Use `uiautomator dump` for bounds.
     `adb shell input tap` pacing: use 0.7–1 s between scripted taps.
@@ -339,7 +339,7 @@ JetBrains Mono OFL, VT323 OFL, IBM Plex Mono OFL, Ubuntu Mono UFL. Icons:
 ## 10. Verifying without eyes on the screen
 
 ```bash
-D=192.168.1.126:43465
+D=<phone-ip>:<port>
 adb -s $D shell dumpsys window | grep -m1 mCurrentFocus
 adb -s $D exec-out screencap -p > /tmp/x.png
 adb -s $D shell uiautomator dump /sdcard/ui.xml
@@ -373,17 +373,33 @@ Do not benchmark on the emulator; use the S24.
 - Release build measured ~81 MB PSS / ~2.6 MB APK. Re-measure before accepting a
   regression.
 
-## 12. Known rough edges / plausible next steps
+## 12. Open source + F-Droid
+
+- `LICENSE` is MIT. Third-party assets are listed in `THIRD_PARTY_NOTICES.md`;
+  their full texts are in `android/app/src/main/assets/`.
+- F-Droid builds from a public Git tag, uses `subdir: android`, runs the Gradle
+  release build and signs the **unsigned** APK itself. Do not add a signing
+  config.
+- `fastlane/metadata/android/en-US/` holds the title, descriptions, changelog,
+  icon and phone screenshots that F-Droid reads.
+- The canonical recipe lives in the separate `fdroiddata` repository; the copy
+  in `fdroid/metadata/` is the proposed recipe. Submission steps are in
+  `fdroid/README.md`.
+- Bump `versionCode`/`versionName`, add a changelog, tag `v<versionName>`, and
+  update `Builds` in the metadata for each release.
+
+## 13. Known rough edges / plausible next steps
 
 - No rename UI: `label_overrides` is seeded but not editable in-app.
 - Favourites editor is a tappable list (settings context), as designed.
 - Search matches app labels only (no contacts/settings providers).
 - The lock wallpaper is static; re-apply after changing preset.
 - The app list can lag newly installed apps by up to the 15 s reload window.
-- No automated tests; Gradle build + device screenshots are the gate.
+- No unit/instrumentation suite; the emulator smoke test, lint and device
+  screenshots are the gate.
 - Icons are PNG masks; re-render from Lucide SVGs at 96 px if you need new sizes.
 
-## 13. Full revert
+## 14. Full revert
 
 ```bash
 adb shell cmd package set-home-activity com.qqlabs.minimalistlauncher/.ui.MainActivity

@@ -17,6 +17,6 @@ jobs:
       - uses: android-actions/setup-android@v3
       - name: Install SDK packages
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
-      - name: Assemble release APK
+      - name: Build and lint
         working-directory: android
-        run: ./gradlew :app:assembleRelease :app:bundleRelease :app:lintRelease --console=plain
+        run: ./gradlew :app:assembleDebug :app:assembleRelease :app:lintRelease --console=plain

@@ -1,0 +1,44 @@
+Turn your home screen into a terminal.
+
+tty_ launcher is a deliberately small Android launcher. Instead of a grid of
+icons, it gives you a clock, a battery bar, a pad-driven list of favourites,
+and a searchable list of every installed app. The interface is text, a frame,
+and eight tiny control glyphs.
+
+WHAT YOU GET
+
+- A large 24-hour clock, date, and battery meter with a charging bolt.
+- A boxed favourites drawer. Move with up/down, open with enter, repeat by
+  holding the key.
+- An alphabetical app drawer with live search and a blinking block caret.
+- Six presets: green, amber, DOS, Solarized, Ubuntu, and Paper.
+- An optional lock-screen wallpaper generated from the active preset.
+- Phone and camera keycaps that fall back to the app drawer when a matching
+  app is not installed.
+- A favourites editor and a shortcut to the system Home-app setting.
+
+DESIGNED TO STAY OUT OF THE WAY
+
+- No app icons anywhere.
+- No widgets, feeds, weather, or suggestions.
+- No internet permission, no ads, no analytics, no accounts, no tracking.
+- The only stored data is your favourites, preset and label overrides, kept
+  on the device in the app's private storage.
+- The app asks for no runtime permissions. The wallpaper is written only when
+  you choose "lock screen wallpaper"; Android's normal wallpaper UI can change
+  it back at any time.
+
+CONTROLS
+
+- Home screen: up/down moves the favourites cursor, enter opens, right opens
+  the app drawer, and phone/camera open those apps.
+- App drawer: type to filter; the pad moves the selection and enter opens it;
+  left returns home.
+- Long-press the home screen for settings. You can also open settings from the
+  key below the app drawer's left arrow.
+- Set it as your home app from the app's settings or from Android Settings.
+
+The app is portrait-only. It is designed for phones, not tablets.
+
+tty_ launcher is free software under the MIT license. The source, issue
+tracker and privacy notes are linked from the F-Droid listing.

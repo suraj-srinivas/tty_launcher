@@ -1,0 +1,52 @@
+Categories:
+  - System
+  - Theming
+License: MIT
+AuthorName: Suraj Srinivas
+AuthorEmail: surajsemailid@gmail.com
+SourceCode: https://github.com/suraj-srinivas/srj-terminal-phone
+IssueTracker: https://github.com/suraj-srinivas/srj-terminal-phone/issues
+Changelog: https://github.com/suraj-srinivas/srj-terminal-phone/blob/main/CHANGELOG.md
+
+Summary: A text-only terminal home screen
+Description: |
+  tty_ launcher is a deliberately small Android home screen. Instead of an
+  icon grid it shows a clock, a battery bar, a pad-driven favourites drawer and
+  a searchable alphabetical list of installed apps. The interface is text,
+  one-pixel frames and eight small control glyphs.
+
+  Features:
+  - 24-hour clock, date and battery meter with a charging bolt.
+  - Favourites drawer with up/down, enter, auto-repeat and wrapping.
+  - Live-search app drawer with a blinking block caret.
+  - Six presets: green, amber, DOS, Solarized, Ubuntu and Paper.
+  - Optional lock-screen wallpaper generated from the active preset.
+  - Favourites editor and shortcut to Android's Home-app setting.
+  - No app icons, widgets, feeds, ads, analytics, accounts or internet
+    permission. Settings are stored only on the device.
+
+  The launcher is portrait-first for phones.
+
+RepoType: git
+Repo: https://github.com/suraj-srinivas/srj-terminal-phone.git
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 1
+    commit: v1.0.0
+    subdir: android
+    gradle:
+      - yes
+    output: app/build/outputs/apk/release/app-release-unsigned.apk
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 1.0.0
+CurrentVersionCode: 1
+RequiresRoot: false
+
+MaintainerNotes: |
+  Release is intentionally unsigned; F-Droid signs its build. Uses AGP 9.3.1,
+  Gradle 9.5.0, JDK 17 and compileSdk 36. No native libraries, no runtime
+  dependencies beyond the Kotlin standard library. Fastlane metadata is in
+  fastlane/metadata/android/en-US/. Screenshots are 1080x2340.
