@@ -1,0 +1,154 @@
+package dev.ssrinivas.minimal_home
+
+import android.content.Context
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/**
+ * Screen 1: centred clock/date/battery, the boxed favourites card with the
+ * control pad beside it, and phone/camera keycaps at the bottom.
+ *
+ * The page is built once and kept in the activity's view tree while screen 2 is
+ * showing, so returning home never re-inflates the keys.
+ */
+class HomePage(
+    context: Context,
+    palette: Palette,
+    private val onUp: () -> Unit,
+    private val onDown: () -> Unit,
+    private val onEnter: () -> Unit,
+    private val onRight: () -> Unit,
+    private val onSettings: () -> Unit,
+    private val onPhone: () -> Unit,
+    private val onCamera: () -> Unit,
+) : FrameLayout(context) {
+
+    private val clock = TextView(context)
+    private val date = TextView(context)
+    private val battery = BatteryMeterView(context, palette)
+    val card = HomeCardView(context, palette)
+
+    private var selected = 0
+
+    init {
+        setBackgroundColor(palette.bg)
+        isLongClickable = true
+        setOnLongClickListener {
+            onSettings()
+            true
+        }
+
+        val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        column.setPadding(context.dpI(16f), 0, context.dpI(16f), context.dpI(8f))
+        addView(
+            column,
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+        )
+
+        column.addView(View(context), LinearLayout.LayoutParams(1, context.dpI(56f)))
+
+        // Header: 56 sp clock, 14 sp date and the battery meter, all centred.
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        clock.apply {
+            gravity = Gravity.CENTER
+            typeface = palette.typeface(context, bold = true)
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, context.textPx(palette, 56f))
+            setTextColor(palette.fg)
+            includeFontPadding = false
+            setLineSpacing(0f, 1.1f)
+        }
+        date.apply {
+            gravity = Gravity.CENTER
+            typeface = palette.typeface(context)
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, context.textPx(palette, 14f))
+            setTextColor(palette.headerMuted)
+            includeFontPadding = false
+            setLineSpacing(0f, 1.25f)
+        }
+        header.addView(clock, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        header.addView(View(context), LinearLayout.LayoutParams(1, context.dpI(4f)))
+        header.addView(date, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        header.addView(View(context), LinearLayout.LayoutParams(1, context.dpI(8f)))
+        val batteryWrap = FrameLayout(context)
+        batteryWrap.addView(battery, FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        header.addView(
+            batteryWrap,
+            LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
+        )
+        column.addView(
+            header,
+            LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
+        )
+
+        // Middle: card + pad, centred between the header and the bottom keys.
+        val middleWrap = FrameLayout(context)
+        val middle = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val cardLp = LinearLayout.LayoutParams(0, context.dpI(284f), 1f)
+        middle.addView(card, cardLp)
+        val gap = View(context)
+        middle.addView(gap, LinearLayout.LayoutParams(context.dpI(12f), 1))
+        val pad = navPad(
+            context,
+            palette,
+            keyWidthDp = 62f,
+            keyHeightDp = 60f,
+            iconSizeDp = 26f,
+            gapDp = 12f,
+            pageGapDp = 20f,
+            emphasizeEnter = true,
+            onUp = onUp,
+            onEnter = onEnter,
+            onDown = onDown,
+            onRight = onRight,
+        )
+        middle.addView(pad, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        middleWrap.addView(
+            middle,
+            FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER),
+        )
+        column.addView(
+            middleWrap,
+            LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f),
+        )
+
+        // Bottom: phone and camera keycaps, 150x60.
+        val bottom = FrameLayout(context)
+        val phone = keycap(context, palette, Glyph.PHONE, 150f, 60f, 24f, action = onPhone)
+        bottom.addView(phone, LayoutParams(context.dpI(150f), context.dpI(60f), Gravity.START or Gravity.CENTER_VERTICAL))
+        val camera = keycap(context, palette, Glyph.CAMERA, 150f, 60f, 24f, action = onCamera)
+        bottom.addView(camera, LayoutParams(context.dpI(150f), context.dpI(60f), Gravity.END or Gravity.CENTER_VERTICAL))
+        column.addView(bottom, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, context.dpI(60f)))
+
+        column.addView(View(context), LinearLayout.LayoutParams(1, context.dpI(16f)))
+    }
+
+    fun setFavorites(rows: List<FavoriteRow>) {
+        card.setContent(rows, selected)
+    }
+
+    fun setSelected(index: Int) {
+        selected = index
+        card.setSelected(index)
+    }
+
+    fun selection(): Int = selected
+
+    fun setTime(value: String) {
+        if (clock.text.toString() != value) clock.text = value
+    }
+
+    fun setDate(value: String) {
+        if (date.text.toString() != value) date.text = value
+    }
+
+    fun setBattery(level: Int, charging: Boolean) = battery.setReading(level, charging)
+}

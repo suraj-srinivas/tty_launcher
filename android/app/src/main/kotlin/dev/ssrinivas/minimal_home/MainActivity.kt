@@ -1,171 +1,762 @@
 package dev.ssrinivas.minimal_home
 
+import android.app.Activity
+import android.app.Dialog
 import android.app.WallpaperManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.os.BatteryManager
-import android.os.Build
-import android.provider.Settings
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams
+import android.view.Window
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.view.WindowManager
+import android.widget.BaseAdapter
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.TextView
 import android.widget.Toast
-import io.flutter.embedding.android.FlutterActivity
-import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.MethodChannel
+import java.util.Calendar
+import java.util.Locale
+import java.util.concurrent.Executors
 
 /**
- * Thin bridge for the minimalist home screen. No icons are ever loaded: the UI
- * is text-only, so the platform side only needs labels, packages and battery.
+ * Native launcher entry point. One Activity, two kept-alive pages, no engine.
+ * Installed apps, the platform battery and the wallpaper are all handled
+ * directly here now; there is no MethodChannel bridge anymore.
  */
-class MainActivity : FlutterActivity() {
-    private val channelName = "dev.ssrinivas/minimal"
+class MainActivity : Activity() {
+    private lateinit var prefs: FlutterPrefs
+    private lateinit var repo: AppsRepository
+    private lateinit var palette: Palette
 
-    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "getApps" -> result.success(getApps())
-                    "launch" -> {
-                        val pkg = call.argument<String>("package")
-                        result.success(pkg != null && launchApp(pkg))
-                    }
-                    "batteryStatus" -> {
-                        result.success(
-                            mapOf(
-                                "level" to batteryLevel(),
-                                "charging" to isCharging(),
-                            ),
-                        )
-                    }
-                    "openHomeSettings" -> result.success(openHomeSettings())
-                    "setTerminalWallpaper" -> {
-                                                // Flutter decodes Dart ints as Long, so read Number.
-                        val bg = (call.argument<Any>("bg") as? Number)?.toInt() ?: Color.BLACK
-                        val scanlines = call.argument<Boolean>("scanlines") ?: true
-                        result.success(setTerminalWallpaper(bg, scanlines))
-                    }
-                    else -> result.notImplemented()
-                }
-            }
+    private var homePage: HomePage? = null
+    private var appsPage: AppsPage? = null
+    private var host: FrameLayout? = null
+    private var root: FrameLayout? = null
+
+    private var pageIndex = 0
+    private var homeSelected = 0
+    private var appsSelected = 0
+    private var uiLoaded = false
+    private var loadingApps = false
+    private var batteryLevel = -1
+    private var charging = false
+    private var receiverRegistered = false
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val executor = Executors.newSingleThreadExecutor()
+
+    private val clockTick = object : Runnable {
+        override fun run() {
+            if (pageIndex == 0) updateClock()
+            val delay = 60_000L - (System.currentTimeMillis() % 60_000L) + 40L
+            handler.postDelayed(this, delay)
+        }
     }
 
-    /**
-     * Every activity that can appear in a launcher, minus this one. The
-     * <queries> entry for MAIN/LAUNCHER in the manifest makes this visible on
-     * Android 11+ without QUERY_ALL_PACKAGES.
-     */
-    private fun getApps(): List<Map<String, Any>> {
-        val pm = packageManager
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val infos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0L))
-        } else {
-            @Suppress("DEPRECATION")
-            pm.queryIntentActivities(intent, 0)
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) = readBattery(intent)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = FlutterPrefs(this)
+        repo = AppsRepository(this, prefs)
+        palette = Palette(prefs.light, TerminalStyle.byId(prefs.styleId))
+
+        window.setDecorFitsSystemWindows(false)
+        buildUi()
+        reloadApps(force = true)
+
+        // Back never leaves the launcher. On 33+ this callback replaces the
+        // legacy onBackPressed hook, so it must be registered explicitly.
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+            ) { handleBack() }
         }
-        val self = packageName
-        return infos.asSequence()
-            .filter { it.activityInfo.packageName != self }
-            .map {
-                mapOf(
-                    "package" to it.activityInfo.packageName,
-                    "label" to it.loadLabel(pm).toString().trim(),
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hideSystemUi()
+        applyWindowColors()
+
+        handler.removeCallbacks(clockTick)
+        updateClock()
+        handler.post(clockTick)
+
+        if (!receiverRegistered) {
+            registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { readBattery(it) }
+            receiverRegistered = true
+        }
+
+        // Coming back to the launcher always starts on screen 1 with no stale
+        // filter, exactly like the Flutter build.
+        if (pageIndex != 0) goToPage(0, animate = false)
+        reloadApps(force = false)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(clockTick)
+        if (receiverRegistered) {
+            unregisterReceiver(batteryReceiver)
+            receiverRegistered = false
+        }
+        appsPage?.hideKeyboard()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        executor.shutdownNow()
+        super.onDestroy()
+    }
+
+    @Deprecated("Launcher back never leaves the app; it only returns to screen 1.")
+    override fun onBackPressed() = handleBack()
+
+    private fun handleBack() {
+        if (favoritesOverlay != null) {
+            closeFavorites(save = false)
+            return
+        }
+        if (pageIndex != 0) goToPage(0)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemUi()
+    }
+
+    // ------------------------------------------------------------------ UI ---
+
+    private fun buildUi() {
+        appsPage?.let { appsSelected = it.selection() }
+
+        val newHome = HomePage(
+            this,
+            palette,
+            onUp = { moveHome(-1) },
+            onDown = { moveHome(1) },
+            onEnter = { enterHome() },
+            onRight = { goToPage(1) },
+            onSettings = { showSettings() },
+            onPhone = { launchOrApps(AppsRepository.dialerPackages) },
+            onCamera = { launchOrApps(AppsRepository.cameraPackages) },
+        )
+        val newApps = AppsPage(
+            this,
+            palette,
+            onLaunch = { launch(it) },
+            onSettings = { showSettings() },
+            onLeft = { goToPage(0) },
+        )
+
+        newHome.setFavorites(repo.favoriteRows)
+        newHome.setSelected(homeSelected)
+        newApps.setApps(repo.apps, uiLoaded)
+        newApps.setSelection(appsSelected)
+        newApps.revealSelection()
+
+        val newHost = FrameLayout(this)
+        newHost.addView(newHome, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        newHost.addView(newApps, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+
+        val newRoot = FrameLayout(this)
+        newRoot.setBackgroundColor(palette.bg)
+        newRoot.addView(newHost, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        if (palette.crt) {
+            newRoot.addView(
+                ScanlineView(this),
+                FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+            )
+        }
+
+        homePage = newHome
+        appsPage = newApps
+        host = newHost
+        root = newRoot
+        setContentView(newRoot)
+        wireInsets(newRoot)
+        showPageImmediate(pageIndex)
+        applyWindowColors()
+        // A preset change rebuilds the view tree, so re-apply the clock and the
+        // last known battery reading to the fresh header.
+        updateClock()
+        if (batteryLevel >= 0) newHome.setBattery(batteryLevel, charging)
+    }
+
+    private fun wireInsets(view: FrameLayout) {
+        view.setOnApplyWindowInsetsListener { v, insets ->
+            val nav = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+            if (v.paddingBottom != nav) v.setPadding(0, 0, 0, nav)
+            val ime = insets.getInsets(WindowInsets.Type.ime()).bottom
+            val lift = if (ime <= 0) {
+                0f
+            } else {
+                (ime - dp(138f)).coerceIn(0f, dp(220f))
+            }
+            appsPage?.setPadLift(lift)
+            insets
+        }
+        view.requestApplyInsets()
+    }
+
+    private fun applyWindowColors() {
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = palette.bg
+        window.setBackgroundDrawable(ColorDrawable(palette.bg))
+        val controller = window.insetsController ?: return
+        controller.hide(WindowInsets.Type.statusBars())
+        controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        val light = if (palette.light) WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS else 0
+        controller.setSystemBarsAppearance(light, WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+    }
+
+    private fun hideSystemUi() {
+        window.insetsController?.hide(WindowInsets.Type.statusBars())
+    }
+
+    private fun goToPage(index: Int, animate: Boolean = true) {
+        if (index == pageIndex) return
+        val previous = pageIndex
+        if (index == 0) {
+            // Leaving screen 2 drops the filter and the keyboard so coming back
+            // always starts from the full alphabetical list.
+            appsPage?.resetSearch()
+            appsSelected = appsPage?.selection() ?: appsSelected
+        }
+        pageIndex = index
+        if (pageIndex == 0) {
+            updateClock()
+            homePage?.setSelected(homeSelected)
+        }
+        if (!animate || host == null || host?.width == 0) {
+            showPageImmediate(index)
+            return
+        }
+        animatePage(previous, index)
+    }
+
+    private fun showPageImmediate(index: Int) {
+        val h = homePage ?: return
+        val a = appsPage ?: return
+        h.animate().cancel()
+        a.animate().cancel()
+        h.translationX = 0f
+        a.translationX = 0f
+        h.visibility = if (index == 0) View.VISIBLE else View.INVISIBLE
+        a.visibility = if (index == 1) View.VISIBLE else View.INVISIBLE
+    }
+
+    private fun animatePage(from: Int, to: Int) {
+        val h = homePage ?: return
+        val a = appsPage ?: return
+        val w = (host?.width ?: 0).toFloat()
+        val forward = to > from
+        h.animate().cancel()
+        a.animate().cancel()
+
+        if (forward) {
+            a.translationX = w
+            a.visibility = View.VISIBLE
+        } else {
+            h.translationX = -w
+            h.visibility = View.VISIBLE
+        }
+        val duration = 220L
+        h.animate()
+            .translationX(if (forward) -w else 0f)
+            .setDuration(duration)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .withEndAction {
+                if (!forward) h.translationX = 0f
+            }
+            .start()
+        a.animate()
+            .translationX(if (forward) 0f else w)
+            .setDuration(duration)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .withEndAction {
+                if (forward) {
+                    h.visibility = View.INVISIBLE
+                    h.translationX = 0f
+                } else {
+                    a.visibility = View.INVISIBLE
+                    a.translationX = 0f
+                }
+            }
+            .start()
+    }
+
+    // ------------------------------------------------------------ selection ---
+
+    private fun moveHome(delta: Int) {
+        val count = repo.favoriteRows.size
+        if (count == 0) return
+        val next = (homeSelected + delta) % count
+        homeSelected = if (next < 0) next + count else next
+        homePage?.setSelected(homeSelected)
+    }
+
+    private fun enterHome() {
+        val rows = repo.favoriteRows
+        if (rows.isEmpty()) return
+        val index = homeSelected.coerceIn(0, rows.size - 1)
+        launch(rows[index].packageName)
+    }
+
+    private fun launchOrApps(candidates: List<String>) {
+        val app = repo.firstMatch(candidates)
+        if (app == null) goToPage(1) else launch(app.packageName)
+    }
+
+    private fun launch(pkg: String) {
+        val intent = packageManager.getLaunchIntentForPackage(pkg) ?: return
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        runCatching { startActivity(intent) }
+            .onFailure { Log.w("TerminalLauncher", "could not launch $pkg", it) }
+    }
+
+    // ---------------------------------------------------------------- clock ---
+
+    private fun updateClock() {
+        val now = Calendar.getInstance()
+        homePage?.setTime(String.format(Locale.US, "%02d:%02d", now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE)))
+        homePage?.setDate(formatDate(now))
+    }
+
+    private fun formatDate(now: Calendar): String {
+        val weekdays = arrayOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+        val months = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+        // Calendar.SUNDAY is 1; the design's list starts on Monday.
+        val weekday = weekdays[(now.get(Calendar.DAY_OF_WEEK) + 5) % 7]
+        return "%s %02d %s %d".format(
+            Locale.US,
+            weekday,
+            now.get(Calendar.DAY_OF_MONTH),
+            months[now.get(Calendar.MONTH)],
+            now.get(Calendar.YEAR),
+        )
+    }
+
+    private fun readBattery(intent: Intent?) {
+        intent ?: return
+        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+        if (level < 0) return
+        val pct = (level * 100 / scale).coerceIn(0, 100)
+        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val nowCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL
+        if (pct == batteryLevel && nowCharging == charging) return
+        batteryLevel = pct
+        charging = nowCharging
+        homePage?.setBattery(pct, nowCharging)
+    }
+
+    // ----------------------------------------------------------------- apps ---
+
+    private fun reloadApps(force: Boolean) {
+        if (loadingApps || !repo.shouldReload(force)) return
+        loadingApps = true
+        executor.execute {
+            val changed = try {
+                repo.load()
+            } catch (e: Exception) {
+                Log.e("TerminalLauncher", "app load failed", e)
+                false
+            }
+            handler.post {
+                loadingApps = false
+                if (isFinishing || isDestroyed) return@post
+                applyApps(changed)
+            }
+        }
+    }
+
+    private fun applyApps(changed: Boolean) {
+        val first = !uiLoaded
+        uiLoaded = true
+        homePage?.setFavorites(repo.favoriteRows)
+        homeSelected = if (repo.favoriteRows.isEmpty()) 0 else homeSelected.coerceIn(0, repo.favoriteRows.size - 1)
+        homePage?.setSelected(homeSelected)
+        appsPage?.setApps(repo.apps, true)
+        appsPage?.setSelection(appsSelected)
+        if (!changed && !first) return
+    }
+
+    // --------------------------------------------------------------- style ---
+
+    private fun applyStyle(id: String) {
+        if (id == "paper") {
+            prefs.light = true
+        } else {
+            prefs.light = false
+            prefs.styleId = id
+        }
+        palette = Palette(prefs.light, TerminalStyle.byId(prefs.styleId))
+        buildUi()
+        reloadApps(force = false)
+    }
+
+    // ------------------------------------------------------------- settings ---
+
+    private fun showSettings() {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val content = buildSettingsContent(dialog)
+        dialog.setContentView(content)
+        dialog.setCanceledOnTouchOutside(true)
+        val window = dialog.window ?: return
+        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        window.setLayout(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+        window.setGravity(Gravity.BOTTOM)
+        window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        window.setDimAmount(0.45f)
+        dialog.show()
+        window.setLayout(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+        window.insetsController?.hide(WindowInsets.Type.statusBars())
+    }
+
+    private fun buildSettingsContent(dialog: Dialog): View {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpI(28f), dpI(16f), dpI(28f), dpI(20f))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(4f)
+                setColor(palette.surface)
+            }
+        }
+
+        val handle = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(2f)
+                setColor(palette.line)
+            }
+        }
+        content.addView(handle, LinearLayout.LayoutParams(dpI(36f), dpI(3f)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        content.addView(View(this), LinearLayout.LayoutParams(1, dpI(26f)))
+
+        content.addView(labelView("style", palette.muted, 11f, letterSpacing = 0.18f))
+        content.addView(View(this), LinearLayout.LayoutParams(1, dpI(12f)))
+
+        val currentId = if (palette.light) "paper" else palette.style.id
+        val rows = listOf(
+            listOf("green", "amber", "dos"),
+            listOf("solarized", "ubuntu", "paper"),
+        )
+        for (row in rows) {
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for ((i, id) in row.withIndex()) {
+                if (i > 0) line.addView(View(this), LinearLayout.LayoutParams(dpI(8f), 1))
+                line.addView(
+                    choiceView(id, id == currentId) {
+                        dialog.dismiss()
+                        applyStyle(id)
+                    },
+                    LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f),
                 )
             }
-            .filter { (it["label"] as String).isNotEmpty() }
-            .distinctBy { it["package"] }
-            // Dart sorts case-insensitively and dedupes labels; don't do it twice.
-            .toList()
-    }
-
-    private fun launchApp(pkg: String): Boolean {
-        val intent = packageManager.getLaunchIntentForPackage(pkg) ?: return false
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        return try {
-            startActivity(intent)
-            true
-        } catch (e: Exception) {
-            false
+            content.addView(line, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            if (row !== rows.last()) content.addView(View(this), LinearLayout.LayoutParams(1, dpI(8f)))
         }
+
+        content.addView(View(this), LinearLayout.LayoutParams(1, dpI(28f)))
+        content.addView(sheetRow("lock screen wallpaper", "set ›") {
+            dialog.dismiss()
+            setTerminalWallpaper(palette.bg, palette.crt)
+        })
+        content.addView(sheetRow("edit favourites", "${repo.favorites.size} ›") {
+            dialog.dismiss()
+            showFavoritesEditor()
+        })
+        content.addView(sheetRow("set as home app", "›") {
+            dialog.dismiss()
+            openHomeSettings()
+        })
+        content.addView(View(this), LinearLayout.LayoutParams(1, dpI(18f)))
+        content.addView(labelView("srj terminal phone", palette.muted, 11f, letterSpacing = 0.055f))
+        return content
     }
 
-    private fun batteryLevel(): Int {
-        val bm = getSystemService(BATTERY_SERVICE) as BatteryManager
-        return bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
+    private fun labelView(text: String, color: Int, sp: Float, letterSpacing: Float = 0f): TextView =
+        TextView(this).apply {
+            this.text = text
+            setTextColor(color)
+            typeface = palette.typeface(this@MainActivity)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(palette, sp))
+            this.letterSpacing = letterSpacing
+            includeFontPadding = false
+        }
+
+    private fun choiceView(id: String, selected: Boolean, onClick: () -> Unit): TextView =
+        TextView(this).apply {
+            text = id
+            gravity = Gravity.CENTER
+            setPadding(dpI(8f), dpI(9f), dpI(8f), dpI(9f))
+            setTextColor(if (selected) palette.fg else palette.muted)
+            typeface = palette.typeface(this@MainActivity)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(palette, 13f))
+            letterSpacing = 0.03f
+            includeFontPadding = false
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(2f)
+                setColor(Color.TRANSPARENT)
+                setStroke(dpI(1f), if (selected) palette.fg else palette.line)
+            }
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+
+    private fun sheetRow(label: String, trailing: String, onClick: () -> Unit): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dpI(13f), 0, dpI(13f))
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+        val title = TextView(this).apply {
+            text = label
+            setTextColor(palette.fg)
+            typeface = palette.typeface(this@MainActivity)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(palette, 17f))
+            includeFontPadding = false
+        }
+        val end = TextView(this).apply {
+            text = trailing
+            setTextColor(palette.muted)
+            typeface = palette.typeface(this@MainActivity)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(palette, 15f))
+            includeFontPadding = false
+        }
+        row.addView(title, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(end, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        return row
     }
 
-    private fun isCharging(): Boolean {
-        // BatteryManager.isCharging() returns false on this One UI build even
-        // while the system reports charging; the sticky broadcast is reliable.
-        val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-        return status == BatteryManager.BATTERY_STATUS_CHARGING ||
-            status == BatteryManager.BATTERY_STATUS_FULL
-    }
+    // ------------------------------------------------------- favourites editor ---
+
+    private var favoritesOverlay: View? = null
+    private var favoritesSelected: LinkedHashSet<String>? = null
 
     /**
-     * Fills the lock screen with the preset background (plus CRT scanlines for
-     * the phosphor styles). No text: One UI draws the clock and notifications,
-     * and anything else just competes with them.
-     *
-     * The bitmap is full-panel ARGB_8888 (~10 MB at 1080×2340). It is recycled
-     * in the `finally` block as soon as WallpaperManager has copied it, so the
-     * launcher does not keep that allocation around until the next GC.
+     * The favourites editor is an in-window overlay rather than a Dialog.
+     * Android positions dialog sub-windows below the status-bar inset even when
+     * the bar is hidden, which left a dead band above the title. A child of the
+     * already full-screen page host starts at the real top edge, keeps the
+     * scanline overlay above it, and needs no second window or dim layer.
      */
-    private fun setTerminalWallpaper(bg: Int, scanlines: Boolean): Boolean {
-        var bitmap: Bitmap? = null
-        return try {
-            val metrics = resources.displayMetrics
-            val width = metrics.widthPixels
-            val height = metrics.heightPixels
-            bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            canvas.drawColor(bg)
+    private fun showFavoritesEditor() {
+        if (favoritesOverlay != null) return
+        val p = palette
+        val selected = LinkedHashSet(repo.favorites)
+        favoritesSelected = selected
 
-            if (scanlines) {
-                val scan = Paint().apply {
-                    color = Color.argb(20, 0, 0, 0)
-                    strokeWidth = 1f
-                }
-                var y = 0f
-                while (y < height) {
-                    canvas.drawLine(0f, y, width.toFloat(), y, scan)
-                    y += 3f
-                }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(p.bg)
+        }
+
+        val bar = FrameLayout(this)
+        val back = TextView(this).apply {
+            text = "[<]"
+            typeface = p.typeface(this@MainActivity)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(p, 15f))
+            setTextColor(p.fg)
+            includeFontPadding = false
+            setPadding(dpI(20f), 0, 0, 0)
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            setOnClickListener { closeFavorites(save = true) }
+        }
+        bar.addView(back, FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT, Gravity.START))
+
+        val title = TextView(this).apply {
+            text = "favourites"
+            typeface = p.typeface(this@MainActivity)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(p, 13f))
+            setTextColor(p.muted)
+            letterSpacing = 0.06f
+            includeFontPadding = false
+            gravity = Gravity.CENTER
+        }
+        bar.addView(title, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+
+        val done = TextView(this).apply {
+            text = "done"
+            typeface = p.typeface(this@MainActivity)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(p, 14f))
+            setTextColor(p.fg)
+            includeFontPadding = false
+            setPadding(0, 0, dpI(20f), 0)
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            setOnClickListener { closeFavorites(save = true) }
+        }
+        bar.addView(done, FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT, Gravity.END))
+
+        val list = ListView(this).apply {
+            divider = null
+            dividerHeight = 0
+            selector = ColorDrawable(Color.TRANSPARENT)
+            cacheColorHint = Color.TRANSPARENT
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            setPadding(dpI(30f), dpI(8f), dpI(30f), dpI(8f))
+            clipToPadding = false
+            adapter = FavoritesAdapter(this@MainActivity, p, repo.apps, selected)
+        }
+
+        column.addView(bar, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dpI(64f)))
+        column.addView(list, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+
+        val pageHost = host ?: return
+        pageHost.addView(column, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        favoritesOverlay = column
+    }
+
+    private fun closeFavorites(save: Boolean) {
+        val overlay = favoritesOverlay ?: return
+        val selected = favoritesSelected
+        if (save && selected != null) {
+            repo.setFavorites(selected.toList())
+            homePage?.setFavorites(repo.favoriteRows)
+            homeSelected = if (repo.favoriteRows.isEmpty()) {
+                0
+            } else {
+                homeSelected.coerceIn(0, repo.favoriteRows.size - 1)
             }
+            homePage?.setSelected(homeSelected)
+        }
+        host?.removeView(overlay)
+        favoritesOverlay = null
+        favoritesSelected = null
+    }
 
-            val wm = WallpaperManager.getInstance(this)
-            wm.setBitmap(bitmap, null, false, WallpaperManager.FLAG_SYSTEM)
-            wm.setBitmap(bitmap, null, false, WallpaperManager.FLAG_LOCK)
-            Toast.makeText(this, "lock screen wallpaper set", Toast.LENGTH_SHORT).show()
-            true
-        } catch (e: Exception) {
-            Log.e("TerminalWallpaper", "wallpaper failed", e)
-            false
-        } finally {
-            bitmap?.recycle()
+    private inner class FavoritesAdapter(
+        private val context: Context,
+        private val p: Palette,
+        private val apps: List<AppEntry>,
+        private val selected: LinkedHashSet<String>,
+    ) : BaseAdapter() {
+        override fun getCount(): Int = apps.size
+        override fun getItem(position: Int): Any = apps[position]
+        override fun getItemId(position: Int): Long = position.toLong()
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val holder: Holder
+            val row: LinearLayout
+            if (convertView == null) {
+                row = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(0, dpI(11f), 0, dpI(11f))
+                    isClickable = true
+                }
+                val label = TextView(context).apply {
+                    typeface = p.typeface(context)
+                    setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(p, 18f))
+                    includeFontPadding = false
+                }
+                val dot = View(context).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(p.fg)
+                    }
+                    visibility = View.GONE
+                }
+                row.addView(label, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                row.addView(dot, LinearLayout.LayoutParams(dpI(5f), dpI(5f)).apply { gravity = Gravity.CENTER_VERTICAL })
+                holder = Holder(label, dot)
+                row.tag = holder
+            } else {
+                row = convertView as LinearLayout
+                holder = row.tag as Holder
+            }
+            val app = apps[position]
+            val isSelected = selected.contains(app.packageName)
+            holder.label.text = app.label
+            holder.label.setTextColor(if (isSelected) p.fg else p.muted)
+            holder.dot.visibility = if (isSelected) View.VISIBLE else View.GONE
+            row.setOnClickListener {
+                if (!selected.remove(app.packageName)) selected.add(app.packageName)
+                notifyDataSetChanged()
+            }
+            return row
+        }
+
+        private inner class Holder(val label: TextView, val dot: View)
+    }
+
+    // -------------------------------------------------------------- wallpaper ---
+
+    private fun setTerminalWallpaper(bg: Int, scanlines: Boolean) {
+        executor.execute {
+            var bitmap: Bitmap? = null
+            try {
+                val metrics = resources.displayMetrics
+                val width = metrics.widthPixels
+                val height = metrics.heightPixels
+                bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bitmap)
+                canvas.drawColor(bg)
+                if (scanlines) {
+                    val scan = Paint().apply { color = Color.argb(20, 0, 0, 0) }
+                    var y = 0f
+                    while (y < height) {
+                        canvas.drawLine(0f, y, width.toFloat(), y, scan)
+                        y += 3f
+                    }
+                }
+                val wm = WallpaperManager.getInstance(applicationContext)
+                wm.setBitmap(bitmap, null, false, WallpaperManager.FLAG_SYSTEM)
+                wm.setBitmap(bitmap, null, false, WallpaperManager.FLAG_LOCK)
+                handler.post {
+                    if (!isFinishing) Toast.makeText(this, "lock screen wallpaper set", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                Log.e("TerminalWallpaper", "wallpaper failed", e)
+            } finally {
+                bitmap?.recycle()
+            }
         }
     }
 
-    private fun openHomeSettings(): Boolean {
+    private fun openHomeSettings() {
         val intents = listOf(
-            Intent(Settings.ACTION_HOME_SETTINGS),
-            Intent(Settings.ACTION_SETTINGS),
+            Intent(android.provider.Settings.ACTION_HOME_SETTINGS),
+            Intent(android.provider.Settings.ACTION_SETTINGS),
         )
         for (intent in intents) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             try {
                 startActivity(intent)
-                return true
-            } catch (e: Exception) {
+                return
+            } catch (_: Exception) {
                 // try the next, more general action
             }
         }
-        return false
     }
 }
