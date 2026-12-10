@@ -152,8 +152,8 @@ and the listing assets are in `fastlane/metadata/android/en-US/`.
 - Release APK is unsigned; F-Droid signs its build.
 - Build source: public Git tag `v1.0.0`, `subdir: android`, Gradle release build.
 
-See [`fdroid/README.md`](./fdroid/README.md) for the submission steps and release
-checklist.
+See [`fdroid/README.md`](./fdroid/README.md) for the submission steps and
+[`fdroid/MR_TEMPLATE.md`](./fdroid/MR_TEMPLATE.md) for the merge-request draft.
 
 ## Preferences (`SharedPreferences`, app-private)
 

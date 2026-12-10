@@ -9,6 +9,7 @@ signing key, AAB or upload step in this project.
   copy into the `fdroiddata` repository.
 - `fastlane/metadata/android/en-US/` — title, short/full description, icon,
   phone screenshots and changelog, which F-Droid reads automatically.
+- `MR_TEMPLATE.md` — a ready-to-paste GitLab merge-request description.
 - `LICENSE` — MIT.
 - `THIRD_PARTY_NOTICES.md` — OFL/UFL font and ISC icon notices.
 
@@ -56,7 +57,8 @@ copy in `fdroid/` is the proposed recipe.
    git push origin tty-launcher
    ```
 4. Open a merge request from your branch to `fdroid/fdroiddata` and use the
-   **New App** template. Fill in the app-ID, license, source and build checks.
+   **New App** template. [`MR_TEMPLATE.md`](./MR_TEMPLATE.md) has a filled-in
+   draft covering the app ID, license, source, build and inclusion checks.
 
 F-Droid maintainers review the recipe, run the build server, and may ask for
 small changes. After inclusion there is no manual APK upload: releases are
