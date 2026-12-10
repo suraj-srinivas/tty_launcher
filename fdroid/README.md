@@ -36,28 +36,30 @@ signing key, AAB or upload step in this project.
 
 ## Submit the metadata
 
-F-Droid keeps app metadata in a separate repository. The copy in this repo is
-the proposed recipe.
+F-Droid keeps app metadata in its GitLab project, not in this repository. The
+copy in `fdroid/` is the proposed recipe.
 
-```bash
-# Fork fdroiddata with the GitHub CLI, then clone your fork shallowly.
-gh repo fork fdroiddata/fdroiddata --clone --remote
-cd fdroiddata
-git checkout -b tty-launcher
-mkdir -p metadata
-cp /path/to/minimal_home/fdroid/metadata/dev.ssrinivas.minimal_home.yml metadata/
-# Optional local validation:
-fdroid lint dev.ssrinivas.minimal_home
-git add metadata/dev.ssrinivas.minimal_home.yml
-git commit -m "Add tty_ launcher"
-git push origin tty-launcher
-gh pr create --repo fdroiddata/fdroiddata \
-  --title "Add tty_ launcher" \
-  --body "New MIT-licensed native Android launcher. Source: https://github.com/suraj-srinivas/srj-terminal-phone. Builds unsigned; F-Droid signs."
-```
+1. Create a GitLab account and fork
+   [fdroid/fdroiddata](https://gitlab.com/fdroid/fdroiddata).
+2. Clone your fork and add one file:
+   ```bash
+   git clone https://gitlab.com/<your-account>/fdroiddata.git
+   cd fdroiddata
+   git checkout -b tty-launcher
+   cp /path/to/minimal_home/fdroid/metadata/dev.ssrinivas.minimal_home.yml metadata/
+   ```
+3. Validate and commit:
+   ```bash
+   fdroid lint dev.ssrinivas.minimal_home
+   git add metadata/dev.ssrinivas.minimal_home.yml
+   git commit -m "Add tty_ launcher"
+   git push origin tty-launcher
+   ```
+4. Open a merge request from your branch to `fdroid/fdroiddata` and use the
+   **New App** template. Fill in the app-ID, license, source and build checks.
 
 F-Droid maintainers review the recipe, run the build server, and may ask for
-small changes. After inclusion, there is no manual APK upload: releases are
+small changes. After inclusion there is no manual APK upload: releases are
 built from tags.
 
 ## Release checklist
