@@ -131,6 +131,9 @@ On this device the user has also added Messages and Settings.
 - The home card is exactly the four-key pad height (10 rows at default type).
   Further favourites are revealed by the pad; touch scrolling inside the card is
   disabled.
+- Both screens stay mounted in the pager. Returning from the apps screen or
+  another app shows the already-built home card and pad immediately; the clock
+  timer is off while the apps screen is current.
 - Clock and battery poll stop while backgrounded; app-list reloads are throttled
   to 15 s and start after the first frame. Cursor moves rebuild only the list
   rows; the clock sits behind a repaint boundary and only rebuilds the text that

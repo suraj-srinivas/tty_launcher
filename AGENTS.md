@@ -169,6 +169,10 @@ the application id casually — it looks like a new app and resets both.
 
 - PageView swipes are disabled (`NeverScrollableScrollPhysics`); only the
   left/right arrows switch pages.
+- **Both pages are kept alive.** The home page's card/pad/header stay mounted
+  behind the apps screen, so returning home (including resuming from another
+  app) does not rebuild them and the keys do not pop in late. The header timer
+  is stopped while page 2 is current via its `active` flag.
 - Status bar is hidden (`SystemUiMode.manual`, overlays `[bottom]`) and re-hidden
   on resume; the navigation bar stays.
 - The lock screen cannot be restyled by a launcher. Settings → *lock screen
@@ -187,7 +191,7 @@ All UI is `lib/main.dart` (~1.95k lines, one file):
 | `MinimalApp` / `_MinimalAppState` | `MaterialApp`; loads `light` + `terminal_style`, applies the preset font, wraps the tree in `_Scanlines` for CRT presets |
 | `Launcher` / `_LauncherState` | App list, favourites (cached rows + package→entry map), page index, home cursor (`ValueNotifier`), settings callbacks. **No per-second state** |
 | `_TerminalHeader` | Stateful, lifecycle-aware: owns the 1 s clock and 5 s battery poll; stops on pause, restarts on resume. Sits behind a `RepaintBoundary` |
-| `_HomePage` | Header + boxed `_FavoriteCard` + `_NavPad` + phone/camera keycaps; the cursor `ValueNotifier` rebuilds only the card rows |
+| `_HomePage` / `_HomePageState` | Header + boxed `_FavoriteCard` + `_NavPad` + phone/camera keycaps; kept alive across pages; the cursor `ValueNotifier` rebuilds only the card rows |
 | `_FavoriteCard` / `_FavoriteRow` | Terminal panel of app rows; height matches the four-key pad (~10 rows at default type); pad-scroll only, touch disabled; selected row is accent `> app` |
 | `_NavPad` / `_PadButton` | Control column (up/enter/down + optional left/right); repeat and release-to-act logic; geometry configurable (62×60 home, 74×56 apps) |
 | `_KeySurface` | Shared keycap shell: single 1 px frame, 8 dp radius, 6% foreground wash; pressed = 14% wash; optional accent border for enter |
@@ -280,9 +284,11 @@ Ubuntu Mono UFL. Add new presets only with a licence.
    every cursor move. Use `Scrollable.maybeOf(context)?.position.ensureVisible`.
 2. **Flutter sends Dart ints to Kotlin as `Long`.** `call.argument<Int>` throws
    `ClassCastException`. Read `(call.argument<Any>(key) as? Number)?.toInt()`.
-3. **`PageView` disposes off-screen pages.** `AutomaticKeepAliveClientMixin` is
-   required or the apps page loses its cursor/scroll between screens. The search
-   is deliberately cleared on leave by `_LauncherState._resetAppsSearch()`.
+3. **`PageView` disposes off-screen pages.** Both pages use
+   `AutomaticKeepAliveClientMixin`: the apps page keeps its cursor/scroll, and the
+   home card/pad/header stay mounted so a return is instant. The home header
+   timer is gated by its `active` flag. The search is deliberately cleared on
+   leave by `_LauncherState._resetAppsSearch()`.
 4. **Measure coordinates; don't eyeball.** Screenshots are 1080×2340 but visual
    estimates were repeatedly ~100 px off. Scan borders (see §10) before tapping.
 5. **`adb shell input tap` pacing**: sub-0.8 s sequences drop/coalesce events.
@@ -368,6 +374,9 @@ for font loading and `toImage`; the SDK font path is resolved from `FLUTTER_ROOT
 - The header stops its timer on `inactive`/`paused`, restarts on `resumed`.
 - The search field uses the TextField's native blinking caret (styled as an
   accent block); there is no custom cursor timer or RepaintBoundary to maintain.
+- Keep the home page alive. It costs the home card/pad/header element tree but
+  removes the visible delay when Android returns to the launcher; the header
+  timer must stay stopped while `active` is false.
 - The terminal card is a plain `surface`/`line` box with a scroll view; keycaps
   use a single frame (no extra layer). The apps page pad geometry is unchanged
   (74×56, 48 dp page gap, 48 dp bottom pad) so the keyboard-clearance calculation

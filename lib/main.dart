@@ -751,6 +751,7 @@ class _LauncherState extends State<Launcher> with WidgetsBindingObserver {
                 palette: p,
                 favorites: favorites,
                 selected: _selected,
+                active: _page == 0,
                 onUp: () => _moveSelection(-1),
                 onDown: () => _moveSelection(1),
                 onEnter: _enterSelection,
@@ -789,11 +790,12 @@ class _Favorite {
 
 // ------------------------------------------------------------------ pages ---
 
-class _HomePage extends StatelessWidget {
+class _HomePage extends StatefulWidget {
   const _HomePage({
     required this.palette,
     required this.favorites,
     required this.selected,
+    required this.active,
     required this.onUp,
     required this.onDown,
     required this.onEnter,
@@ -806,6 +808,7 @@ class _HomePage extends StatelessWidget {
   final Palette palette;
   final List<_Favorite> favorites;
   final ValueListenable<int> selected;
+  final bool active;
   final VoidCallback onUp;
   final VoidCallback onDown;
   final VoidCallback onEnter;
@@ -815,11 +818,23 @@ class _HomePage extends StatelessWidget {
   final VoidCallback onCamera;
 
   @override
+  State<_HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<_HomePage>
+    with AutomaticKeepAliveClientMixin {
+  // Keep the home card/pad/header mounted so returning from Android shows them
+  // immediately instead of rebuilding the page and popping the keys in.
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
     return SafeArea(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onLongPress: onSettings,
+        onLongPress: widget.onSettings,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Column(
@@ -830,7 +845,10 @@ class _HomePage extends StatelessWidget {
                 // The clock ticks every second. A repaint boundary keeps that
                 // tick out of the card, pad and bottom keys.
                 child: RepaintBoundary(
-                  child: _TerminalHeader(palette: palette),
+                  child: _TerminalHeader(
+                    palette: widget.palette,
+                    active: widget.active,
+                  ),
                 ),
               ),
               Expanded(
@@ -846,19 +864,19 @@ class _HomePage extends StatelessWidget {
                         children: [
                           Expanded(
                             child: _FavoriteCard(
-                              palette: palette,
-                              favorites: favorites,
-                              selected: selected,
+                              palette: widget.palette,
+                              favorites: widget.favorites,
+                              selected: widget.selected,
                               maxHeight: constraints.maxHeight,
                             ),
                           ),
                           const SizedBox(width: 12),
                           _NavPad(
-                            palette: palette,
-                            onUp: onUp,
-                            onEnter: onEnter,
-                            onDown: onDown,
-                            onRight: onRight,
+                            palette: widget.palette,
+                            onUp: widget.onUp,
+                            onEnter: widget.onEnter,
+                            onDown: widget.onDown,
+                            onRight: widget.onRight,
                             keyWidth: _homeKeyWidth,
                             keyHeight: _homeKeyHeight,
                             iconSize: 26,
@@ -878,20 +896,20 @@ class _HomePage extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _TerminalAction(
-                    palette: palette,
+                    palette: widget.palette,
                     label: 'phone',
                     glyph: _ActionGlyph.phone,
                     width: 150,
                     height: 60,
-                    onTap: onPhone,
+                    onTap: widget.onPhone,
                   ),
                   _TerminalAction(
-                    palette: palette,
+                    palette: widget.palette,
                     label: 'camera',
                     glyph: _ActionGlyph.camera,
                     width: 150,
                     height: 60,
-                    onTap: onCamera,
+                    onTap: widget.onCamera,
                   ),
                 ],
               ),
@@ -906,12 +924,16 @@ class _HomePage extends StatelessWidget {
 
 /// Terminal header: 24-hour clock (hh:mm), date, and a battery meter.
 ///
-/// Self-contained: owns its 1 s clock and 5 s battery poll, and stops both when
-/// the app is not resumed, so the rest of the launcher never rebuilds per tick.
+/// Self-contained: owns its 1 s clock and 5 s battery poll. Both stop when the
+/// app is not resumed and while the home page is kept alive behind the apps
+/// screen (`active` false), so the rest of the launcher never rebuilds per tick.
 class _TerminalHeader extends StatefulWidget {
-  const _TerminalHeader({required this.palette});
+  const _TerminalHeader({required this.palette, this.active = true});
 
   final Palette palette;
+
+  /// False while the home page is kept alive behind the apps screen.
+  final bool active;
 
   @override
   State<_TerminalHeader> createState() => _TerminalHeaderState();
@@ -940,14 +962,24 @@ class _TerminalHeaderState extends State<_TerminalHeader>
     final now = DateTime.now();
     _time.value = _formatTime(now);
     _date.value = _formatDate(now);
-    unawaited(_refreshBattery());
-    _startTimer();
+    if (widget.active) {
+      unawaited(_refreshBattery());
+      _startTimer();
+    }
   }
 
   @override
   void didUpdateWidget(covariant _TerminalHeader oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.palette, widget.palette)) _cacheStyles();
+    if (oldWidget.active != widget.active) {
+      if (widget.active) {
+        _startTimer();
+        _tick(forceBattery: true);
+      } else {
+        _stopTimer();
+      }
+    }
   }
 
   @override
@@ -978,6 +1010,7 @@ class _TerminalHeaderState extends State<_TerminalHeader>
   }
 
   void _startTimer() {
+    if (!widget.active) return;
     _timer ??= Timer.periodic(const Duration(seconds: 1), (_) => _tick());
   }
 
@@ -988,7 +1021,7 @@ class _TerminalHeaderState extends State<_TerminalHeader>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.resumed && widget.active) {
       _startTimer();
       _tick(forceBattery: true);
     } else {
