@@ -112,7 +112,7 @@ run_checks() {
     assert_ui 'hint="search apps"'
     assert_ui 'class="android.widget.ListView"'
     assert_ui 'content-desc="left"'
-    assert_ui 'content-desc="settings"'
+    assert_ui 'content-desc="open settings"'
     shot apps
 
     # Search box focuses and filters.
@@ -130,7 +130,7 @@ run_checks() {
     sleep 1
 
     # Settings sheet.
-    tap_desc settings
+    tap_desc "open settings"
     sleep 1
     assert_ui 'text="style"'
     assert_ui 'content-desc="solarized preset, selected"'
@@ -142,7 +142,7 @@ run_checks() {
     sleep 1
     assert_ui 'text="favourites"'
     assert_ui 'text="done"'
-    assert_ui 'text="Calendar"'
+    assert_ui 'text="calendar"'
     shot editor
     adb -s "$SERIAL" shell input keyevent KEYCODE_BACK
     sleep 0.6

@@ -132,12 +132,12 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   border, 10 dp radius, 18 dp horizontal padding, 14 dp top / 12 dp bottom. Its
   height is **exactly the four-key pad height** (284 dp), showing 10 rows at
   default type. Extra favourites are revealed by the pad; touch scrolling inside
-  the card is disabled. Rows are 16 sp at 1.6 line height; Ubuntu lowercases app
-  labels. Selected row is `> app` in accent bold; idle rows have a leading
-  space. Rows are **not tappable**.
+  the card is disabled. Rows are 16 sp at 1.6 line height; every label is lower
+  case. Selected row is `> app` in accent bold; idle rows have a leading space.
+  Rows are **not tappable**.
 - Card + pad group is vertically centred between the battery header and the
   phone/camera row; the pad is centred against the card. Home pad: 62×60 keys,
-  12 dp gaps, Lucide 26 px icons; `enter` has an accent border. The page `right`
+  12 dp gaps, Lucide 26 px icons; `enter` has a faint accent wash. The page `right`
   key is boxed and **20 dp below `down`**. `up`/`down` fire on press and
   auto-repeat (350 ms, then every 110 ms); `enter`/page keys fire on release.
   Haptics: selection click per initial step, light impact for enter/actions.
@@ -238,43 +238,45 @@ The device currently has extra user entries: Messages, Settings, Slack, Chrome.
 
 | id | bg / fg | font | prompt | notes |
 |---|---|---|---|---|
-| `green` | `#000` / `#33FF33` | JetBrains Mono | `>` | CRT scanlines |
-| `amber` | `#000` / `#FFB000` | JetBrains Mono | `»` | CRT scanlines |
-| `dos` | `#080808` / `#E8E8E8` | JetBrains Mono | `>` | mixed case, scanlines |
+| `green` | `#0A130C` / `#A8D5B2` | JetBrains Mono | `>` | calm sage, CRT scanlines |
+| `amber` | `#15100A` / `#D7B27A` | JetBrains Mono | `»` | calm sand, CRT scanlines |
+| `dos` | `#141414` / `#CFCFCF` | JetBrains Mono | `>` | soft grey, mixed case, scanlines |
 | `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` | blue accent, **default** |
-| `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | orange accent, lowercase listing |
+| `ubuntu` | `#2B1220` / `#E6E3DD` | JetBrains Mono | `$` | muted terracotta |
 | `paper` | `#F4F2ED` / `#121211` | JetBrains Mono | — | light mode |
 
 Selection on both screens is accent `> app` text; only the search field has a
 blinking block caret. `TerminalStyle.byId(null)` and `Palette` fall back to
 Solarized, so a fresh install starts on it. The app icon uses `#002B36` with a
-`#268BD2` prompt and `#93A1A1` underscore. All presets except Ubuntu use
-JetBrains Mono at scale 1.0, so type sizes, row height, wrapping and the 10-row
-card height match Solarized/Paper. VT323 and IBM Plex Mono remain bundled but are
-no longer active presets.
+`#268BD2` prompt and `#93A1A1` underscore. **Every preset uses JetBrains Mono at
+scale 1.0**, so type sizes, row height, spacing and the 10-row card height match
+Solarized/Paper. All visible labels, dates and alphabetical headers are lower
+case. VT323, IBM Plex Mono and Ubuntu Mono remain bundled but are no longer
+active presets.
 
-**The terminal card surface must always be darker than the page.** Green and
-amber use a tinted dark page (`#071407`, `#140D00`) with a black card; DOS uses a
-charcoal page (`#121212`) with a darker card (`#080808`); paper uses a near-white
-page (`#FBFAF7`) with a cream card (`#F4F2ED`). Solarized (`#002B36`/`#002028`)
-and Ubuntu (`#300A24`/`#1E0716`) already comply. Any new preset must preserve
-this order.
+**The terminal card surface must always be darker than the page.** Green
+(`#0A130C`/`#050A06`), amber (`#15100A`/`#0A0805`), DOS (`#141414`/`#0A0A0A`),
+Solarized (`#002B36`/`#002028`), Ubuntu (`#2B1220`/`#1A0A14`) and Paper
+(`#FBFAF7`/`#F4F2ED`) all preserve this order. Any new preset must too. Green,
+amber, DOS and Ubuntu are deliberately muted; Solarized and Paper are the calm
+reference palettes and should not be altered casually.
 
 Typography: clock 56 sp bold; date/battery 14 sp; app rows 16 sp at 1.6 line
 height on both screens; headers 11 sp; 16 dp side padding on both screens. Home
 card is 284 dp tall with 14 top / 12 bottom padding; at default type that is 10
 rows. Apps card fills above the settings key. Type scales by `style.scale`
-(VT323 1.05); system font scale is clamped to 1.25.
+(all active presets 1.0); system font scale is clamped to 1.25.
 
 Icons: **Lucide** (ISC) PNG masks rasterised at 96 px and tinted through a
 `PorterDuffColorFilter(SRC_IN)`. Sizes: 26 dp home keys, 24 dp apps/action keys.
 Do not hand-draw new glyphs; add an asset from the same set.
 
-Keycaps: 62×60 home, 74×56 apps/actions, 150×60 phone/camera. Shell = 1 dp frame
-in `muted` (or `accent` for enter), 8 dp radius, 6% foreground wash; pressed 14%.
-Page keys are boxed; 20 dp below `down`. Enter/page keys fire on release; up/down
-fire on press and repeat. Every key consumes touch so the page long-press cannot
-fire mid-press.
+Keycaps: 62×60 home, 74×56 apps/actions, 150×60 phone/camera. Keycaps are
+**fill-only** (no outline) with a **subtle 1.5 dp elevation shadow** (0.5 dp when
+pressed): 8 dp radius, 6% foreground wash, pressed 16%; enter uses a 10% accent
+wash. The terminal card keeps its 1 dp `line` border. Page keys sit 20 dp below
+`down`. Enter/page keys fire on release; up/down fire on press and repeat. Every
+key consumes touch so the page long-press cannot fire mid-press.
 
 Paper mode uses `Palette.accent` (dark) — never `style.accent` directly.
 

@@ -72,7 +72,7 @@ enum class Glyph(val asset: String, val semantic: String) {
     ENTER("icons/enter.png", "enter"),
     PHONE("icons/phone.png", "phone"),
     CAMERA("icons/camera.png", "camera"),
-    SETTINGS("icons/settings.png", "settings"),
+    SETTINGS("icons/settings.png", "open settings"),
 }
 
 object Icons {
@@ -108,7 +108,6 @@ class KeycapView(
 ) : View(context) {
     private val handler = Handler(Looper.getMainLooper())
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         isFilterBitmap = true
         isDither = true
@@ -135,11 +134,20 @@ class KeycapView(
         isClickable = true
         isFocusable = true
         contentDescription = glyph.semantic
+        // A soft, fill-only keycap. Elevation gives a subtle ambient shadow
+        // without drawing a frame; the terminal card keeps its own outline.
+        elevation = context.dp(1.5f)
+        outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, corner)
+            }
+        }
     }
 
     fun setPressedState(value: Boolean) {
         if (pressed == value) return
         pressed = value
+        elevation = context.dp(if (value) 0.5f else 1.5f)
         invalidate()
     }
 
@@ -205,12 +213,16 @@ class KeycapView(
         val inset = context.dp(0.5f)
         rect.inset(inset, inset)
 
+        // Keycaps are fill-only: no frame. The terminal card keeps its border.
         if (boxed) {
-            fillPaint.color = Palette.withAlpha(palette.fg, if (pressed) 0.14f else 0.06f)
+            val base = if (emphasized) palette.accent else palette.fg
+            val alpha = when {
+                pressed -> 0.16f
+                emphasized -> 0.10f
+                else -> 0.06f
+            }
+            fillPaint.color = Palette.withAlpha(base, alpha)
             canvas.drawRoundRect(rect, corner, corner, fillPaint)
-            framePaint.strokeWidth = context.dp(1f)
-            framePaint.color = if (emphasized) palette.accent else Palette.withAlpha(palette.muted, 0.55f)
-            canvas.drawRoundRect(rect, corner, corner, framePaint)
         } else {
             fillPaint.color = if (pressed) Palette.withAlpha(palette.fg, 0.10f) else Color.TRANSPARENT
             canvas.drawRoundRect(rect, corner, corner, fillPaint)
@@ -521,6 +533,8 @@ fun navPad(
     val pad = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
+        clipChildren = false
+        clipToPadding = false
     }
     pad.addView(
         keycap(context, palette, Glyph.UP, keyWidthDp, keyHeightDp, iconSizeDp, repeat = true, action = onUp),

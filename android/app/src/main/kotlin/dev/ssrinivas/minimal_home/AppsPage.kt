@@ -340,7 +340,7 @@ class AppsPage(
         var previous = ""
         for (i in filtered.indices) {
             val label = filtered[i].label
-            val letter = label.firstOrNull()?.uppercase() ?: ""
+            val letter = label.firstOrNull()?.lowercase() ?: ""
             if (i == 0 || letter != previous) {
                 rows.add(DisplayRow.Header(letter, i == 0))
             }
@@ -436,7 +436,7 @@ class AppsPage(
                         setPadding(0, if (row.first) 0 else context.dpI(16f), 0, context.dpI(4f))
                         text = "[${row.letter}]"
                         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
-                        contentDescription = "Section ${row.letter}"
+                        contentDescription = "section ${row.letter}"
                     }
                 }
                 is DisplayRow.App -> {
@@ -456,7 +456,7 @@ class AppsPage(
                         setTextColor(if (isSelected) palette.accent else palette.fg)
                         typeface = palette.typeface(context, bold = isSelected)
                         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
-                        contentDescription = if (isSelected) "$shown, selected" else shown
+                        contentDescription = if (isSelected) "app $shown, selected" else "app $shown"
                     }
                 }
             }

@@ -21,19 +21,17 @@ data class TerminalStyle(
     val prompt: String,
     val scale: Float = 1f,
     val crt: Boolean = false,
-    val uppercase: Boolean = false,
-    val lowercase: Boolean = false,
 ) {
     companion object {
         val green = TerminalStyle(
             id = "green",
             label = "green",
-            bg = 0xFF071407.toInt(),
-            fg = 0xFF33FF33.toInt(),
-            muted = 0xFF1FAF1F.toInt(),
-            line = 0xFF1B4D1B.toInt(),
-            surface = 0xFF000000.toInt(),
-            accent = 0xFF33FF33.toInt(),
+            bg = 0xFF0A130C.toInt(),
+            fg = 0xFFA8D5B2.toInt(),
+            muted = 0xFF6A9A73.toInt(),
+            line = 0xFF2B4632.toInt(),
+            surface = 0xFF050A06.toInt(),
+            accent = 0xFFA8D5B2.toInt(),
             font = "JetBrainsMono",
             prompt = ">",
             crt = true,
@@ -42,12 +40,12 @@ data class TerminalStyle(
         val amber = TerminalStyle(
             id = "amber",
             label = "amber",
-            bg = 0xFF140D00.toInt(),
-            fg = 0xFFFFB000.toInt(),
-            muted = 0xFF9A6A00.toInt(),
-            line = 0xFF4A3300.toInt(),
-            surface = 0xFF000000.toInt(),
-            accent = 0xFFFFB000.toInt(),
+            bg = 0xFF15100A.toInt(),
+            fg = 0xFFD7B27A.toInt(),
+            muted = 0xFF9A8058.toInt(),
+            line = 0xFF4A3A27.toInt(),
+            surface = 0xFF0A0805.toInt(),
+            accent = 0xFFD7B27A.toInt(),
             font = "JetBrainsMono",
             prompt = "»",
             crt = true,
@@ -56,12 +54,12 @@ data class TerminalStyle(
         val dos = TerminalStyle(
             id = "dos",
             label = "dos",
-            bg = 0xFF121212.toInt(),
-            fg = 0xFFE8E8E8.toInt(),
-            muted = 0xFF8A8A8A.toInt(),
-            line = 0xFF2A2A2A.toInt(),
-            surface = 0xFF080808.toInt(),
-            accent = 0xFFE8E8E8.toInt(),
+            bg = 0xFF141414.toInt(),
+            fg = 0xFFCFCFCF.toInt(),
+            muted = 0xFF858585.toInt(),
+            line = 0xFF333333.toInt(),
+            surface = 0xFF0A0A0A.toInt(),
+            accent = 0xFFCFCFCF.toInt(),
             font = "JetBrainsMono",
             prompt = ">",
             crt = true,
@@ -83,15 +81,14 @@ data class TerminalStyle(
         val ubuntu = TerminalStyle(
             id = "ubuntu",
             label = "ubuntu",
-            bg = 0xFF300A24.toInt(),
-            fg = 0xFFEEEEEC.toInt(),
-            muted = 0xFFB39AAB.toInt(),
-            line = 0xFF5E2750.toInt(),
-            surface = 0xFF1E0716.toInt(),
-            accent = 0xFFE95420.toInt(),
-            font = "UbuntuMono",
+            bg = 0xFF2B1220.toInt(),
+            fg = 0xFFE6E3DD.toInt(),
+            muted = 0xFFA58E9E.toInt(),
+            line = 0xFF4C2740.toInt(),
+            surface = 0xFF1A0A14.toInt(),
+            accent = 0xFFC97A55.toInt(),
+            font = "JetBrainsMono",
             prompt = "\$",
-            lowercase = true,
         )
 
         val all = listOf(green, amber, dos, solarized, ubuntu)
@@ -122,15 +119,11 @@ class Palette(val light: Boolean, val style: TerminalStyle = TerminalStyle.solar
     val prompt: String = style.prompt
     val crt: Boolean = !light && style.crt
 
-    /** Type size for the active font metrics (VT323 is narrow, so it scales). */
+    /** Type size for the active font metrics. All active presets use 1.0. */
     fun scaled(sp: Float): Float = if (light) sp else sp * style.scale
 
-    fun label(value: String): String = when {
-        light -> value
-        style.uppercase -> value.uppercase()
-        style.lowercase -> value.lowercase()
-        else -> value
-    }
+    /** The terminal typography is lower case everywhere. */
+    fun label(value: String): String = value.lowercase()
 
     fun typeface(context: Context, bold: Boolean = false): Typeface =
         Fonts.typeface(context, if (light) "JetBrainsMono" else style.font, bold)

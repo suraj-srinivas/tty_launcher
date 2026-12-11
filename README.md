@@ -52,8 +52,9 @@ stock system launcher.
   tappable: the right-hand pad moves an accent `>` cursor, and `enter` launches.
   `up`/`down` auto-repeat while held. The card and pad group is vertically
   centred between the battery header and the phone/camera row; the pad is
-  centred against the card. The home page arrow is a boxed `right` key 20 dp
-  below `down`.
+  centred against the card. The home page arrow is a `right` key 20 dp below
+  `down`. Keycaps are fill-only (no outline) with a subtle elevation shadow;
+  `enter` has a faint accent wash. The terminal card keeps its 1 dp outline.
 - **Screen 2** — a boxed inline search above the alphabetical app list, in the
   same terminal card as screen 1 and with the same 16 dp side margins. The
   search field is the only blinking cursor (an accent block caret); list
@@ -77,27 +78,27 @@ stock system launcher.
 
 | id | palette | font | prompt |
 |---|---|---|---|
-| `green` | `#33FF33` on black, scanlines | JetBrains Mono | `>` |
-| `amber` | `#FFB000` on black, scanlines | JetBrains Mono | `»` |
-| `dos` | `#E8E8E8` on `#080808`, scanlines | JetBrains Mono | `>` (mixed-case listing) |
+| `green` | `#A8D5B2` on `#0A130C`, scanlines | JetBrains Mono | `>` |
+| `amber` | `#D7B27A` on `#15100A`, scanlines | JetBrains Mono | `»` |
+| `dos` | `#CFCFCF` on `#141414`, scanlines | JetBrains Mono | `>` (mixed-case listing) |
 | `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` |
-| `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` (lowercase listing) |
+| `ubuntu` | `#2B1220` / `#E6E3DD` | JetBrains Mono | `$` |
 | `paper` | `#F4F2ED` / `#121211` | JetBrains Mono | — |
 
 Selection on both screens is accent `> app` text; the search field keeps a
 blinking block caret. **Solarized is the default preset**, and the app icon uses
-its base03 background, blue prompt and base1 underscore.
+its base03 background, blue prompt and base1 underscore. All visible labels,
+dates and alphabetical headers are lower case.
 
-The terminal card is **always a darker shade than the page**:
+The terminal card is **always a darker shade than the page**. Green, amber, DOS
+and Ubuntu use muted, lower-saturation palettes so they stay calm next to
+Solarized and Paper; the green/amber phosphor is sage/sand rather than neon.
 
-- `green` and `amber` use a tinted dark page and a black card.
-- `dos` uses a lighter charcoal page and a darker card.
-- `paper` uses a near-white page and a slightly darker cream card.
-- `solarized` and `ubuntu` already had darker cards.
-
-JetBrains Mono metrics are used by every preset except Ubuntu, so sizes, line
-height and wrapping match Solarized/Paper. Fonts and Lucide icon masks are
-bundled under `android/app/src/main/assets/` with their licences.
+JetBrains Mono metrics are used by **every** preset, so sizes, line height,
+spacing and wrapping are identical everywhere. The other bundled font families
+remain in the assets for optional future presets but are not active. Fonts and
+Lucide icon masks are bundled under `android/app/src/main/assets/` with their
+licences.
 
 ## Build
 
@@ -211,8 +212,8 @@ favourites. Settings never leave the device.
 
 ## Credits
 
-- Fonts: JetBrains Mono (OFL), IBM Plex Mono (OFL), VT323 (OFL), Ubuntu Mono
-  (UFL).
+- Active font: JetBrains Mono (OFL). IBM Plex Mono, VT323 and Ubuntu Mono are
+  bundled for optional future presets under their respective licences.
 - Icons: [Lucide](https://lucide.dev) (ISC).
 - Design ported from the project's Flutter branch.
 

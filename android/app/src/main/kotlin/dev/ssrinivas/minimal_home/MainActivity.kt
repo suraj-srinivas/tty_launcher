@@ -348,8 +348,8 @@ class MainActivity : Activity() {
     }
 
     private fun formatDate(now: Calendar): String {
-        val weekdays = arrayOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-        val months = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+        val weekdays = arrayOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+        val months = arrayOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
         // Calendar.SUNDAY is 1; the design's list starts on Monday.
         val weekday = weekdays[(now.get(Calendar.DAY_OF_WEEK) + 5) % 7]
         return "%s %02d %s %d".format(
@@ -470,7 +470,11 @@ class MainActivity : Activity() {
             listOf("solarized", "ubuntu", "paper"),
         )
         for (row in rows) {
-            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                clipChildren = false
+                clipToPadding = false
+            }
             for ((i, id) in row.withIndex()) {
                 if (i > 0) line.addView(View(this), LinearLayout.LayoutParams(dpI(8f), 1))
                 line.addView(
@@ -526,12 +530,15 @@ class MainActivity : Activity() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(2f)
-                setColor(Color.TRANSPARENT)
-                setStroke(dpI(1f), if (selected) palette.fg else palette.line)
+                setColor(
+                    if (selected) Palette.withAlpha(palette.accent, 0.12f) else Color.TRANSPARENT,
+                )
             }
             isClickable = true
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             contentDescription = if (selected) "$id preset, selected" else "$id preset"
+            elevation = dp(1f)
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             setOnClickListener { onClick() }
         }
 
@@ -707,10 +714,10 @@ class MainActivity : Activity() {
             }
             val app = apps[position]
             val isSelected = selected.contains(app.packageName)
-            holder.label.text = app.label
+            holder.label.text = app.label.lowercase()
             holder.label.setTextColor(if (isSelected) p.fg else p.muted)
             holder.dot.visibility = if (isSelected) View.VISIBLE else View.GONE
-            row.contentDescription = if (isSelected) "${app.label}, favourite" else app.label
+            row.contentDescription = if (isSelected) "${app.label.lowercase()}, favourite" else app.label.lowercase()
             row.setOnClickListener {
                 if (!selected.remove(app.packageName)) selected.add(app.packageName)
                 notifyDataSetChanged()
