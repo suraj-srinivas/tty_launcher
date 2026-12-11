@@ -32,7 +32,7 @@ data class TerminalStyle(
             fg = 0xFF33FF33.toInt(),
             muted = 0xFF1FAF1F.toInt(),
             line = 0xFF1B4D1B.toInt(),
-            surface = 0xFF050805.toInt(),
+            surface = 0xFF071407.toInt(),
             accent = 0xFF33FF33.toInt(),
             font = "JetBrainsMono",
             prompt = ">",
@@ -46,9 +46,9 @@ data class TerminalStyle(
             fg = 0xFFFFB000.toInt(),
             muted = 0xFF9A6A00.toInt(),
             line = 0xFF4A3300.toInt(),
-            surface = 0xFF0A0700.toInt(),
+            surface = 0xFF140D00.toInt(),
             accent = 0xFFFFB000.toInt(),
-            font = "IBMPlexMono",
+            font = "JetBrainsMono",
             prompt = "»",
             crt = true,
         )
@@ -60,13 +60,11 @@ data class TerminalStyle(
             fg = 0xFFE8E8E8.toInt(),
             muted = 0xFF8A8A8A.toInt(),
             line = 0xFF2A2A2A.toInt(),
-            surface = 0xFF050505.toInt(),
+            surface = 0xFF121212.toInt(),
             accent = 0xFFE8E8E8.toInt(),
-            font = "VT323",
+            font = "JetBrainsMono",
             prompt = ">",
-            scale = 1.05f,
             crt = true,
-            uppercase = true,
         )
 
         val solarized = TerminalStyle(

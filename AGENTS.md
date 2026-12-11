@@ -239,8 +239,8 @@ The device currently has extra user entries: Messages, Settings, Slack, Chrome.
 | id | bg / fg | font | prompt | notes |
 |---|---|---|---|---|
 | `green` | `#000` / `#33FF33` | JetBrains Mono | `>` | CRT scanlines |
-| `amber` | `#000` / `#FFB000` | IBM Plex Mono | `»` | CRT scanlines |
-| `dos` | `#080808` / `#E8E8E8` | VT323 | `>` | 1.05 scale, uppercase, scanlines |
+| `amber` | `#000` / `#FFB000` | JetBrains Mono | `»` | CRT scanlines |
+| `dos` | `#080808` / `#E8E8E8` | JetBrains Mono | `>` | mixed case, scanlines |
 | `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` | blue accent, **default** |
 | `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` | orange accent, lowercase listing |
 | `paper` | `#F4F2ED` / `#121211` | JetBrains Mono | — | light mode |
@@ -248,7 +248,12 @@ The device currently has extra user entries: Messages, Settings, Slack, Chrome.
 Selection on both screens is accent `> app` text; only the search field has a
 blinking block caret. `TerminalStyle.byId(null)` and `Palette` fall back to
 Solarized, so a fresh install starts on it. The app icon uses `#002B36` with a
-`#268BD2` prompt and `#93A1A1` underscore.
+`#268BD2` prompt and `#93A1A1` underscore. `green`, `amber` and `dos` use a
+tinted/lighter card surface (`#071407`, `#140D00`, `#121212`) so the terminal box
+separates from the background; Solarized, Ubuntu and Paper keep their existing
+surfaces. All presets except Ubuntu use JetBrains Mono at scale 1.0, so type
+sizes, row height, wrapping and the 10-row card height match Solarized/Paper.
+VT323 and IBM Plex Mono remain bundled but are no longer active presets.
 
 Typography: clock 56 sp bold; date/battery 14 sp; app rows 16 sp at 1.6 line
 height on both screens; headers 11 sp; 16 dp side padding on both screens. Home

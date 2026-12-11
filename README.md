@@ -78,16 +78,20 @@ stock system launcher.
 | id | palette | font | prompt |
 |---|---|---|---|
 | `green` | `#33FF33` on black, scanlines | JetBrains Mono | `>` |
-| `amber` | `#FFB000` on black, scanlines | IBM Plex Mono | `»` |
-| `dos` | `#E8E8E8` on `#080808`, scanlines | VT323 | `>` (uppercase listing) |
+| `amber` | `#FFB000` on black, scanlines | JetBrains Mono | `»` |
+| `dos` | `#E8E8E8` on `#080808`, scanlines | JetBrains Mono | `>` (mixed-case listing) |
 | `solarized` | `#002B36` / `#93A1A1` | JetBrains Mono | `λ` |
 | `ubuntu` | `#300A24` / `#EEEEEC` | Ubuntu Mono | `$` (lowercase listing) |
 | `paper` | `#F4F2ED` / `#121211` | JetBrains Mono | — |
 
 Selection on both screens is accent `> app` text; the search field keeps a
 blinking block caret. **Solarized is the default preset**, and the app icon uses
-its base03 background, blue prompt and base1 underscore. Fonts and Lucide icon
-masks are bundled under `android/app/src/main/assets/` with their licences.
+its base03 background, blue prompt and base1 underscore. In `green`, `amber` and
+`dos` the terminal card has a slightly tinted/lighter surface so the box
+separates from the background; Solarized, Ubuntu and Paper are unchanged.
+JetBrains Mono metrics are used by every preset except Ubuntu, so sizes, line
+height and wrapping match Solarized/Paper. Fonts and Lucide icon masks are
+bundled under `android/app/src/main/assets/` with their licences.
 
 ## Build
 
