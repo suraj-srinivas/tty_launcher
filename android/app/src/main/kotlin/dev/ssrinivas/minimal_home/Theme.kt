@@ -28,11 +28,11 @@ data class TerminalStyle(
         val green = TerminalStyle(
             id = "green",
             label = "green",
-            bg = 0xFF000000.toInt(),
+            bg = 0xFF071407.toInt(),
             fg = 0xFF33FF33.toInt(),
             muted = 0xFF1FAF1F.toInt(),
             line = 0xFF1B4D1B.toInt(),
-            surface = 0xFF071407.toInt(),
+            surface = 0xFF000000.toInt(),
             accent = 0xFF33FF33.toInt(),
             font = "JetBrainsMono",
             prompt = ">",
@@ -42,11 +42,11 @@ data class TerminalStyle(
         val amber = TerminalStyle(
             id = "amber",
             label = "amber",
-            bg = 0xFF000000.toInt(),
+            bg = 0xFF140D00.toInt(),
             fg = 0xFFFFB000.toInt(),
             muted = 0xFF9A6A00.toInt(),
             line = 0xFF4A3300.toInt(),
-            surface = 0xFF140D00.toInt(),
+            surface = 0xFF000000.toInt(),
             accent = 0xFFFFB000.toInt(),
             font = "JetBrainsMono",
             prompt = "»",
@@ -56,11 +56,11 @@ data class TerminalStyle(
         val dos = TerminalStyle(
             id = "dos",
             label = "dos",
-            bg = 0xFF080808.toInt(),
+            bg = 0xFF121212.toInt(),
             fg = 0xFFE8E8E8.toInt(),
             muted = 0xFF8A8A8A.toInt(),
             line = 0xFF2A2A2A.toInt(),
-            surface = 0xFF121212.toInt(),
+            surface = 0xFF080808.toInt(),
             accent = 0xFFE8E8E8.toInt(),
             font = "JetBrainsMono",
             prompt = ">",
@@ -110,11 +110,12 @@ data class TerminalStyle(
  * vanish on cream.
  */
 class Palette(val light: Boolean, val style: TerminalStyle = TerminalStyle.solarized) {
-    val bg: Int = if (light) 0xFFF4F2ED.toInt() else style.bg
+    val bg: Int = if (light) 0xFFFBFAF7.toInt() else style.bg
     val fg: Int = if (light) 0xFF121211.toInt() else style.fg
     val muted: Int = if (light) 0xFF8C877D.toInt() else style.muted
     val line: Int = if (light) 0xFFDCD7CD.toInt() else style.line
-    val surface: Int = if (light) 0xFFFBFAF7.toInt() else style.surface
+    // The card is always a darker shade than the page, in both modes.
+    val surface: Int = if (light) 0xFFF4F2ED.toInt() else style.surface
     val accent: Int = if (light) 0xFF121211.toInt() else style.accent
     val headerMuted: Int =
         if (light) muted else blend(style.muted, withAlpha(style.fg, 0.35f))

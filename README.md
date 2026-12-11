@@ -86,9 +86,15 @@ stock system launcher.
 
 Selection on both screens is accent `> app` text; the search field keeps a
 blinking block caret. **Solarized is the default preset**, and the app icon uses
-its base03 background, blue prompt and base1 underscore. In `green`, `amber` and
-`dos` the terminal card has a slightly tinted/lighter surface so the box
-separates from the background; Solarized, Ubuntu and Paper are unchanged.
+its base03 background, blue prompt and base1 underscore.
+
+The terminal card is **always a darker shade than the page**:
+
+- `green` and `amber` use a tinted dark page and a black card.
+- `dos` uses a lighter charcoal page and a darker card.
+- `paper` uses a near-white page and a slightly darker cream card.
+- `solarized` and `ubuntu` already had darker cards.
+
 JetBrains Mono metrics are used by every preset except Ubuntu, so sizes, line
 height and wrapping match Solarized/Paper. Fonts and Lucide icon masks are
 bundled under `android/app/src/main/assets/` with their licences.

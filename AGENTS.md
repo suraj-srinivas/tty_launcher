@@ -248,12 +248,17 @@ The device currently has extra user entries: Messages, Settings, Slack, Chrome.
 Selection on both screens is accent `> app` text; only the search field has a
 blinking block caret. `TerminalStyle.byId(null)` and `Palette` fall back to
 Solarized, so a fresh install starts on it. The app icon uses `#002B36` with a
-`#268BD2` prompt and `#93A1A1` underscore. `green`, `amber` and `dos` use a
-tinted/lighter card surface (`#071407`, `#140D00`, `#121212`) so the terminal box
-separates from the background; Solarized, Ubuntu and Paper keep their existing
-surfaces. All presets except Ubuntu use JetBrains Mono at scale 1.0, so type
-sizes, row height, wrapping and the 10-row card height match Solarized/Paper.
-VT323 and IBM Plex Mono remain bundled but are no longer active presets.
+`#268BD2` prompt and `#93A1A1` underscore. All presets except Ubuntu use
+JetBrains Mono at scale 1.0, so type sizes, row height, wrapping and the 10-row
+card height match Solarized/Paper. VT323 and IBM Plex Mono remain bundled but are
+no longer active presets.
+
+**The terminal card surface must always be darker than the page.** Green and
+amber use a tinted dark page (`#071407`, `#140D00`) with a black card; DOS uses a
+charcoal page (`#121212`) with a darker card (`#080808`); paper uses a near-white
+page (`#FBFAF7`) with a cream card (`#F4F2ED`). Solarized (`#002B36`/`#002028`)
+and Ubuntu (`#300A24`/`#1E0716`) already comply. Any new preset must preserve
+this order.
 
 Typography: clock 56 sp bold; date/battery 14 sp; app rows 16 sp at 1.6 line
 height on both screens; headers 11 sp; 16 dp side padding on both screens. Home
