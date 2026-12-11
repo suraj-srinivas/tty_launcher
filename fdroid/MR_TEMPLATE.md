@@ -14,7 +14,7 @@ New App inclusion template.
 - **Issue tracker:** https://github.com/suraj-srinivas/srj-terminal-phone/issues
 - **Categories:** System, Theming
 - **Summary:** A text-only terminal home screen
-- **Build commit:** `6942c22bf83d0bad1655770e23e3f9006dc80ad8`
+- **Build commit:** `7e9aae3961def7fbf5b6d96a685c63e3d30c18c6`
 - **Version:** 1.0.0 (versionCode 1)
 - **Release tag:** `v1.0.0`
 - **Fastlane:** `fastlane/metadata/android/en-US/`
@@ -39,7 +39,7 @@ New App inclusion template.
 Builds:
   - versionName: 1.0.0
     versionCode: 1
-    commit: 6942c22bf83d0bad1655770e23e3f9006dc80ad8
+    commit: 7e9aae3961def7fbf5b6d96a685c63e3d30c18c6
     subdir: android
     gradle:
       - yes
