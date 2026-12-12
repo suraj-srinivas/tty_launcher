@@ -57,8 +57,9 @@ stock system launcher.
   top/left highlight and bottom/right shade, and a flat inset top face. There is
   no button outline or outer shadow; `enter` is a solid accent key with a
   page-coloured glyph (ink on paper). Holding `enter` opens an in-window app
-  strip — uninstall and app info, plus reorder on the home screen — navigated
-  with the arrows and activated with `enter`; reorder turns the arrows into a move
+  strip in the terminal-card style — a `>` cursor on bold accent, no row fill —
+  with uninstall and app info, plus reorder on the home screen; the arrows move
+  the cursor and `enter` activates. Reorder turns the arrows into a move
   cursor (↕) until `enter` confirms or Back cancels. The terminal card is a
   recessed panel with rounded 10 dp corners, a 2 dp inset bevel and a thin
   outline.

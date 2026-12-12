@@ -145,9 +145,10 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   of launching: on home that is `reorder`, `uninstall` and `app info`; on apps
   just `uninstall` and `app info`. Dragging off the key cancels the hold. The
   menu is a **headerless in-window strip**, not a Dialog, only as tall as its
-  rows, so the pad stays live: `up`/`down` move an accent highlight, `enter`
-  activates the highlighted row, Back closes it. There is no scrim; rows are
-  also tappable. `reorder` closes the sheet and
+  rows, so the pad stays live. It reuses the recessed `TerminalPanel` and the
+  card's text style: the selected row is `> label` bold accent, idle rows are
+  `  label` in fg, with no row fill. `up`/`down` move the `>` cursor, `enter`
+  activates, Back closes. There is no scrim; rows are also tappable. `reorder` closes the sheet and
   puts the favourites card in move mode: the cursor becomes `↕`, `up`/`down`
   (including auto-repeat) move the selected app through the list, `enter`
   confirms, and Back — or leaving the page — cancels and restores the old order.

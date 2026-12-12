@@ -21,7 +21,7 @@
   arrow keys: a one-tap uninstall (the system still asks to confirm) and app
   info, plus `reorder` on the home screen, which moves the selected favourite
   with the arrows and confirms on `enter`. The menu is a short, headerless
-  strip with only those rows. On the apps screen the
+  terminal-style strip: `>` on the selected row in bold accent, no row fill. On the apps screen the
   arrows sit under the search box and the settings key is bottom-right.
 - Optional generated lock-screen wallpaper.
 - Favourites editor, settings sheet and system Home-app shortcut.

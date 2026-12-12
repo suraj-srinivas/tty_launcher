@@ -490,32 +490,34 @@ class MainActivity : Activity() {
             openAppInfo(pkg)
         }
 
-        val panel = LinearLayout(this).apply {
+        // The strip borrows the favourites card's recessed panel and text
+        // style: a bare "> " cursor, bold accent for the selected row, no
+        // highlight fill.
+        val panel = TerminalPanel(this, palette).apply { isClickable = true }
+        val rowsBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            isClickable = true
-            setPadding(dpI(28f), dpI(8f), dpI(28f), dpI(10f))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(4f)
-                setColor(palette.surface)
-            }
+            setPadding(dpI(18f), dpI(8f), dpI(18f), dpI(8f))
         }
+        panel.addView(rowsBox, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
         val rows = ArrayList<AppMenuRow>(actions.size)
         actions.forEachIndexed { index, entry ->
-            val trailing = if (entry.first == "reorder") "\u2195" else "\u203a"
-            val row = menuRow(entry.first, trailing) {
+            val row = menuRow(entry.first) {
                 appMenuIndex = index
                 renderAppMenu()
                 activateAppMenu()
             }
             rows += row
-            panel.addView(row.root, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            rowsBox.addView(row.root, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
         val overlay = FrameLayout(this)
         overlay.addView(
             panel,
-            FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM),
+            FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
+                leftMargin = dpI(16f)
+                rightMargin = dpI(16f)
+                bottomMargin = dpI(8f)
+            },
         )
         host?.addView(overlay, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         appMenuOverlay = overlay
@@ -526,12 +528,12 @@ class MainActivity : Activity() {
         renderAppMenu()
     }
 
-    private class AppMenuRow(val root: LinearLayout, val title: TextView, val end: TextView)
+    private class AppMenuRow(val root: LinearLayout, val title: TextView, val label: String)
 
-    private fun menuRow(label: String, trailing: String, onClick: () -> Unit): AppMenuRow {
+    private fun menuRow(label: String, onClick: () -> Unit): AppMenuRow {
         val root = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(dpI(8f), dpI(12f), dpI(8f), dpI(12f))
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dpI(10f), 0, dpI(10f))
             isClickable = true
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             setOnClickListener { onClick() }
@@ -539,39 +541,23 @@ class MainActivity : Activity() {
         val title = TextView(this).apply {
             text = label
             typeface = palette.typeface(this@MainActivity)
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(palette, 17f))
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(palette, 16f))
             includeFontPadding = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        val end = TextView(this).apply {
-            text = trailing
-            typeface = palette.typeface(this@MainActivity)
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(palette, 15f))
-            includeFontPadding = false
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        root.addView(title, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        root.addView(end, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-        return AppMenuRow(root, title, end)
+        root.addView(title, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        return AppMenuRow(root, title, label)
     }
 
-    /** Accent band and accent text mark the row the arrow keys are on. */
+    /** "> " marks the row the arrows are on, bold accent, no fill. */
     private fun renderAppMenu() {
         if (!appMenuOpen) return
         appMenuRows.forEachIndexed { index, row ->
             val selected = index == appMenuIndex
-            row.root.background = if (selected) {
-                GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(3f)
-                    setColor(Palette.withAlpha(palette.accent, 0.14f))
-                }
-            } else {
-                null
-            }
+            row.title.text = if (selected) "> ${row.label}" else "  ${row.label}"
+            row.title.typeface = palette.typeface(this, bold = selected)
             row.title.setTextColor(if (selected) palette.accent else palette.fg)
-            row.end.setTextColor(if (selected) palette.accent else palette.muted)
-            row.root.contentDescription = if (selected) "${row.title.text}, selected" else row.title.text.toString()
+            row.root.contentDescription = if (selected) "${row.label}, selected" else row.label
         }
     }
 
