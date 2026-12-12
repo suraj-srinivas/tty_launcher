@@ -139,9 +139,9 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   Rows are **not tappable**.
 - Card + pad group is vertically centred between the battery header and the
   phone/camera row; the card keeps its original top edge but runs down to the
-  bottom keys. The pad is top-aligned with the card's top edge: `up`, `enter`,
-  `down` then the info key, all 12 dp apart, so the bottom of the column clears
-  the camera. Home pad: 62×60 keys, one 12 dp gap, Lucide 26 px icons; `enter`
+  bottom keys. The four-key column (`up`, `enter`, `down`, info) is centred
+  vertically against the card, all 12 dp apart. Home pad: 62×60 keys, one 12 dp
+  gap, Lucide 26 px icons; `enter`
   has an accent top face. The **info key** (a small lowercase `i` inside a thin
   circle, drawn as text) sits 12 dp below `down` and opens the app menu. `up`/`down` fire on
   press and auto-repeat (350 ms, then every 110 ms); `enter` and the menu key
@@ -165,8 +165,8 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
 - Bottom: **phone** and **camera** split the full width (12 dp gap, 60 dp tall,
   each half ~158 dp on a 360 dp canvas). Missing dialer/camera falls back to
   opening the apps page.
-- Hold still anywhere (except keys) and release to open settings. Swipes never
-  open settings; the stationary-hold detector waits for ACTION_UP.
+- There is no long-press-anywhere gesture. Settings are opened from the bottom
+  settings key on screen 2.
 
 ### Screen 2 — apps
 
@@ -383,13 +383,10 @@ JetBrains Mono OFL, VT323 OFL, IBM Plex Mono OFL, Ubuntu Mono UFL. Icons:
     testers use the debug APK; `assembleRelease` is unsigned for F-Droid, which
     signs with its own key. Installing an F-Droid build over the debug sideload
     requires an uninstall. `scripts/emulator.sh` uninstalls before installing.
-21. **Do not use `View.setOnLongClickListener` for the home screen.** A slow
-    swipe can sit inside the platform's long-press timeout before its first move,
-    so the settings sheet opened from swipes. `HomePage.onTouchEvent` tracks the
-    down point and only opens settings on release if the whole touch stayed
-    inside touch slop (`longPressMs = 600`, `scaledTouchSlop`). The emulator
-    smoke test asserts a 700 ms diagonal swipe does nothing and a stationary
-    800 ms hold opens settings.
+21. **There is no long-press-anywhere gesture.** The old stationary-hold
+    settings detector was removed; it fired while reading or swiping. Settings
+    live behind the screen-2 key, and horizontal swipes are the only page
+    gesture.
 22. **Measure coordinates; don't eyeball.** Screenshots are 1080×2340; visual
     estimates were repeatedly ~100 px off. Use `uiautomator dump` for bounds.
     `adb shell input tap` pacing: use 0.7–1 s between scripted taps.
@@ -397,9 +394,9 @@ JetBrains Mono OFL, VT323 OFL, IBM Plex Mono OFL, Ubuntu Mono UFL. Icons:
     installer logs `does not have android.permission.REQUEST_DELETE_PACKAGES` and
     closes without a prompt. It is a normal permission; no runtime request.
 24. **Page swipes live on the host.** `SwipeHost` only intercepts once a drag
-    is clearly horizontal, so vertical `ListView` scrolling, key taps and the
-    stationary hold-to-settings still reach the page. Swipes are suppressed
-    while the app menu, favourites editor or reorder mode is up.
+    is clearly horizontal, so vertical `ListView` scrolling and key taps still
+    reach the page. Swipes are suppressed while the app menu, favourites editor
+    or reorder mode is up.
 25. **The emulator uses gesture navigation; the phone uses 3-button.** The nav
     inset changes, so absolute tap coordinates drift by ~24 dp. Use
     `scripts/ui.py`, which parses the current `uiautomator` bounds, instead of

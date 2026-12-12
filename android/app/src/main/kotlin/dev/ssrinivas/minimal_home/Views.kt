@@ -358,6 +358,21 @@ class SwipeHost(context: Context) : FrameLayout(context) {
 
     override fun onTouchEvent(ev: android.view.MotionEvent): Boolean {
         when (ev.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                downX = ev.x
+                downY = ev.y
+                swiping = false
+            }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                if (!swipeEnabled()) return true
+                val dx = ev.x - downX
+                val dy = ev.y - downY
+                if (!swiping && kotlin.math.abs(dx) > slop &&
+                    kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f
+                ) {
+                    swiping = true
+                }
+            }
             android.view.MotionEvent.ACTION_UP -> {
                 val dx = ev.x - downX
                 if (swiping && kotlin.math.abs(dx) > minDistance) {

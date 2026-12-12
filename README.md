@@ -51,9 +51,9 @@ stock system launcher.
   scrolling is disabled inside the card). Nothing in the list is
   tappable: the pad moves an accent `>` cursor, and `enter` launches.
   `up`/`down` auto-repeat while held. The card and pad group is vertically
-  centred between the battery header and the phone/camera row; the pad's `up`
-  key lines up with the card's top edge. The info key (a small circled `i`)
-  follows `down` after one gap and opens the app menu. Keycaps use
+  centred between the battery header and the phone/camera row; the four-button
+  column is centred vertically against the card. The info key (a small circled
+  `i`) follows `down` after one gap and opens the app menu. Keycaps use
   a subtle 8-bit bevel: 8 dp rounded corners, a 2 dp top/left highlight and
   bottom/right shade, and a
   flat inset top face. There is no button outline or outer shadow; `enter` is a
@@ -71,7 +71,7 @@ stock system launcher.
   the same recessed terminal card as screen 1 and with the same 16 dp side
   margins. The search field is the only blinking cursor (an accent block
   caret); list selection is accent `>` text. The arrows sit under the search box;
-  the info key above the 62×60 settings key at the bottom-right opens the
+  the info key 6 dp above the 62×60 settings key at the bottom-right opens the
   app-options menu, and the settings key opens the launcher settings. Typing filters
   live; dragging the list carries the cursor to the row nearest the card centre.
   While the keyboard is up only the bottom settings key lifts, so it stays
@@ -80,9 +80,8 @@ stock system launcher.
   left for apps, right for home); the pad no longer has page arrows.
 - **Bottom keys** — phone and camera are wide icon keycaps. A missing
   dialer/camera opens the apps screen instead.
-- **Settings** (hold still on the home screen until release, or the bottom
-  settings key on screen 2) — preset picker, lock-screen wallpaper, favourites
-  editor, shortcut to the system Home-app setting. Swipes never open settings.
+- **Settings** (bottom settings key on screen 2) — preset picker, lock-screen
+  wallpaper, favourites editor, shortcut to the system Home-app setting.
   **Solarized is the default on a fresh install.**
 - Back never exits the launcher: from screen 2 it returns to screen 1, and from
   the favourites editor it discards the edit. List rows are not tappable.

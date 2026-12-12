@@ -183,7 +183,6 @@ class MainActivity : Activity() {
             onDown = { moveHome(1) },
             onEnter = { enterHome() },
             onMenu = { toggleAppMenu(homePage?.selectedPackage(), reorder = true) },
-            onSettings = { showSettings() },
             onPhone = { launchOrApps(AppsRepository.dialerPackages) },
             onCamera = { launchOrApps(AppsRepository.cameraPackages) },
         )

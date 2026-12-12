@@ -250,7 +250,7 @@ class AppsPage(
             onMenu()
         }
         bottomKeys.addView(infoKey)
-        bottomKeys.addView(View(context), LinearLayout.LayoutParams(1, context.dpI(12f)))
+        bottomKeys.addView(View(context), LinearLayout.LayoutParams(1, context.dpI(6f)))
         val settingsKey = keycap(context, palette, Glyph.SETTINGS, 62f, 60f, 26f) {
             hideKeyboard()
             onSettings()

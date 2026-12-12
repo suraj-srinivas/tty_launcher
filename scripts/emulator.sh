@@ -166,20 +166,15 @@ run_checks() {
     sleep 0.6
     assert_ui 'content-desc="app options"'
 
-    # A slow diagonal swipe must not open settings. The old platform long-press
-    # listener fired during this swipe; the stationary-hold detector must not.
+    # Neither a slow diagonal swipe nor a stationary hold opens settings any
+    # more; settings live behind the screen-2 key.
     adb -s "$SERIAL" shell input swipe 300 1000 700 1200 700
     sleep 0.8
     python3 "$UI" "$SERIAL" assert-absent 'text="style"' >/dev/null
     assert_ui 'content-desc="app options"'
-
-    # A deliberate stationary hold still opens settings, on release.
     adb -s "$SERIAL" shell input swipe 500 600 500 600 800
     sleep 0.8
-    assert_ui 'text="style"'
-    shot settings
-    adb -s "$SERIAL" shell input keyevent KEYCODE_BACK
-    sleep 0.5
+    python3 "$UI" "$SERIAL" assert-absent 'text="style"' >/dev/null
     assert_ui 'content-desc="app options"'
 
     echo "smoke OK"

@@ -26,8 +26,9 @@
   above it reads `press ⓘ button again to close`.
   The pad is up/enter/down; horizontal swipes switch pages. On the apps screen
   the arrows sit under the search box and the settings key is bottom-right. On
-  home the pad's `up` key aligns with the card's top edge and the info key sits
-  directly below `down`.
+  home the four buttons are centred vertically against the card; on apps the
+  info key sits 6 dp above settings. Long-pressing anywhere no longer opens
+  settings; use the screen-2 settings key.
 - Optional generated lock-screen wallpaper.
 - Favourites editor, settings sheet and system Home-app shortcut.
 - No internet permission, ads, analytics or accounts.
