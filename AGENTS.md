@@ -141,7 +141,10 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   12 dp gaps, Lucide 26 px icons; `enter` has an accent top face. The page `right`
   key is fill-only and **20 dp below `down`**. `up`/`down` fire on press and
   auto-repeat (350 ms, then every 110 ms); `enter`/page keys fire on release.
-  Haptics: selection click per initial step, light impact for enter/actions.
+  Holding `enter` for the platform long-press timeout opens the selected app's
+  launcher menu (open, its dynamic/manifest shortcuts, app info) instead of
+  launching; dragging off the key cancels the hold. Haptics: selection click per
+  initial step, light impact for enter/actions, long-press for the menu.
 - Bottom: icon keycaps **phone** and **camera** (150×60 dp). Missing
   dialer/camera falls back to opening the apps page.
 - Hold still anywhere (except keys) and release to open settings. Swipes never
@@ -149,10 +152,11 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
 
 ### Screen 2 — apps
 
-- Boxed inline search (52 dp, 10 dp radius matching the card, preset prompt
-  inside, 15 sp, live filter, border brightens on focus). The whole box is a tap
-  target — prompt and padding included. The `x` clear control has a 44×44 dp
-  target (20 sp glyph). The keyboard overlays; the page does not resize
+- Boxed inline search (64 dp, 10 dp radius matching the card, preset prompt
+  inside, 17 sp, 16 dp side padding, live filter, border brightens on focus).
+  The whole box is a tap target — prompt and padding included. The `x` clear
+  control has a 48×48 dp target (22 sp glyph). The size is theme-independent so
+  every preset matches. The keyboard overlays; the page does not resize
   (`windowSoftInputMode=adjustNothing`, decor-fits off). Tapping the list or pad
   dismisses the keyboard. Filtering jumps the list to the top.
 - Leaving screen 2 clears an **active** search and drops the keyboard; a quiet
@@ -163,7 +167,8 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   `[A]` headers are 11 sp; rows 16 sp at 1.6 line height. Selected row is accent
   `> app`, idle rows a leading space. The search field is the **only** blinking
   cursor (an accent block caret). Rows are not tappable; the pad moves the cursor
-  and `enter` launches. `up`/`down` repeat as above. Touch scrolling is allowed;
+  and `enter` launches. Holding `enter` opens the app menu for the selected row
+  (and drops the keyboard first). `up`/`down` repeat as above. Touch scrolling is allowed;
   the cursor snaps to the row nearest the card centre.
 - Pad has `up`, `enter`, `down`, then a fill-only `left` arrow (62×60, 26 px icons,
   20 dp below `down`), then a 62×60 settings key 12 dp below that. While the
@@ -186,6 +191,8 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
 - The lock screen cannot be restyled by a launcher. *lock screen wallpaper*
   renders the preset background (+ scanlines on phosphor presets, no text) and
   applies it to `FLAG_SYSTEM`/`FLAG_LOCK`. One UI keeps its own clock.
+- Long-press `enter` uses `LauncherApps` for the app's shortcuts and
+  `ACTION_APPLICATION_DETAILS_SETTINGS` for app info; the sheet matches settings.
 - Presets: see §8. Solarized is the fresh-install default.
 - F-Droid metadata: `fdroid/metadata/dev.ssrinivas.minimal_home.yml`; listing
   text and screenshots: `fastlane/`. The app is portrait-first; a responsive

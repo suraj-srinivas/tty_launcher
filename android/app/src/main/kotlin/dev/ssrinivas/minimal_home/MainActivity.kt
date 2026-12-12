@@ -8,16 +8,21 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
+import android.provider.Settings
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
@@ -47,6 +52,7 @@ class MainActivity : Activity() {
     private lateinit var prefs: FlutterPrefs
     private lateinit var repo: AppsRepository
     private lateinit var palette: Palette
+    private val launcherApps: LauncherApps? by lazy { getSystemService(LauncherApps::class.java) }
 
     private var homePage: HomePage? = null
     private var appsPage: AppsPage? = null
@@ -160,6 +166,7 @@ class MainActivity : Activity() {
             onUp = { moveHome(-1) },
             onDown = { moveHome(1) },
             onEnter = { enterHome() },
+            onMenu = { homePage?.selectedPackage()?.let { showAppMenu(it) } },
             onRight = { goToPage(1) },
             onSettings = { showSettings() },
             onPhone = { launchOrApps(AppsRepository.dialerPackages) },
@@ -169,6 +176,7 @@ class MainActivity : Activity() {
             this,
             palette,
             onLaunch = { launch(it) },
+            onMenu = { appsPage?.selectedPackage()?.let { showAppMenu(it) } },
             onSettings = { showSettings() },
             onLeft = { goToPage(0) },
         )
@@ -419,6 +427,116 @@ class MainActivity : Activity() {
         palette = Palette(prefs.light, TerminalStyle.byId(prefs.styleId))
         buildUi()
         reloadApps(force = false)
+    }
+
+    // ------------------------------------------------------------ app menu ---
+
+    /**
+     * The enter long-press. Launchers show an icon's shortcuts and app info on
+     * a long press; this is the text-only equivalent, in the same sheet style
+     * as settings.
+     */
+    private fun showAppMenu(pkg: String) {
+        val label = repo.apps.firstOrNull { it.packageName == pkg }?.label
+            ?: runCatching {
+                packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+            }.getOrDefault(pkg)
+
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpI(28f), dpI(16f), dpI(28f), dpI(20f))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(4f)
+                setColor(palette.surface)
+            }
+        }
+        val handle = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(2f)
+                setColor(palette.line)
+            }
+        }
+        content.addView(
+            handle,
+            LinearLayout.LayoutParams(dpI(36f), dpI(3f)).apply { gravity = Gravity.CENTER_HORIZONTAL },
+        )
+        content.addView(View(this), LinearLayout.LayoutParams(1, dpI(22f)))
+        content.addView(labelView(palette.label(label), palette.fg, 18f))
+        content.addView(View(this), LinearLayout.LayoutParams(1, dpI(2f)))
+        content.addView(labelView(palette.label(pkg), palette.muted, 11f, letterSpacing = 0.06f))
+        content.addView(View(this), LinearLayout.LayoutParams(1, dpI(14f)))
+
+        content.addView(sheetRow("open", "›") {
+            dialog.dismiss()
+            launch(pkg)
+        })
+        for (shortcut in appShortcuts(pkg)) {
+            val shortcutLabel = (shortcut.shortLabel ?: shortcut.longLabel)?.toString()
+            if (shortcutLabel.isNullOrBlank()) continue
+            content.addView(sheetRow(palette.label(shortcutLabel), "›") {
+                dialog.dismiss()
+                startShortcut(shortcut)
+            })
+        }
+        content.addView(sheetRow("app info", "›") {
+            dialog.dismiss()
+            openAppInfo(pkg)
+        })
+
+        dialog.setContentView(content)
+        dialog.setCanceledOnTouchOutside(true)
+        val window = dialog.window ?: return
+        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        window.setLayout(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+        window.setGravity(Gravity.BOTTOM)
+        window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        window.setDimAmount(0.45f)
+        dialog.show()
+        window.setLayout(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+        window.insetsController?.hide(WindowInsets.Type.statusBars())
+    }
+
+    private fun appShortcuts(pkg: String): List<ShortcutInfo> = runCatching {
+        launcherApps?.getShortcuts(
+            LauncherApps.ShortcutQuery()
+                .setPackage(pkg)
+                .setQueryFlags(
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+                        LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST,
+                ),
+            Process.myUserHandle(),
+        )
+    }.getOrNull().orEmpty().filter { it.isEnabled }
+
+    private fun startShortcut(shortcut: ShortcutInfo) {
+        val started = runCatching {
+            launcherApps?.startShortcut(
+                shortcut.`package`,
+                shortcut.id,
+                null,
+                null,
+                Process.myUserHandle(),
+            )
+        }.isSuccess
+        val intent = shortcut.intent
+        if (!started && intent != null) {
+            runCatching {
+                startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure { Log.w("TerminalLauncher", "could not start shortcut ${shortcut.id}", it) }
+        }
+    }
+
+    private fun openAppInfo(pkg: String) {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", pkg, null),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(intent) }
+            .onFailure { Log.w("TerminalLauncher", "could not open app info for $pkg", it) }
     }
 
     // ------------------------------------------------------------- settings ---

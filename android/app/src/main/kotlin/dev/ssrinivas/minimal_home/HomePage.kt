@@ -23,6 +23,7 @@ class HomePage(
     private val onUp: () -> Unit,
     private val onDown: () -> Unit,
     private val onEnter: () -> Unit,
+    private val onMenu: () -> Unit,
     private val onRight: () -> Unit,
     private val onSettings: () -> Unit,
     private val onPhone: () -> Unit,
@@ -118,6 +119,7 @@ class HomePage(
             emphasizeEnter = true,
             onUp = onUp,
             onEnter = onEnter,
+            onEnterLongPress = onMenu,
             onDown = onDown,
             onRight = onRight,
         )
@@ -197,6 +199,9 @@ class HomePage(
     }
 
     fun selection(): Int = selected
+
+    /** Package under the cursor, for the enter long-press menu. */
+    fun selectedPackage(): String? = card.selectedPackage()
 
     fun setTime(value: String) {
         if (clock.text.toString() != value) clock.text = value

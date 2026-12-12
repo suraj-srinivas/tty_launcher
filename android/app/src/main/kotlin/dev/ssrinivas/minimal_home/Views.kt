@@ -19,6 +19,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -108,6 +109,7 @@ class KeycapView(
     private val actOnRelease: Boolean = false,
     private val iconSizeDp: Float = 24f,
     private val action: () -> Unit,
+    private val onLongPress: (() -> Unit)? = null,
 ) : View(context) {
     private val handler = Handler(Looper.getMainLooper())
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -131,6 +133,14 @@ class KeycapView(
     private val bgFilter = PorterDuffColorFilter(palette.bg, PorterDuff.Mode.SRC_IN)
     private val mutedFilter = PorterDuffColorFilter(palette.muted, PorterDuff.Mode.SRC_IN)
     private var pressed = false
+    private var longPressFired = false
+
+    private val longPressRunnable = Runnable {
+        if (!pressed) return@Runnable
+        longPressFired = true
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        onLongPress?.invoke()
+    }
 
     private val repeatRunnable = object : Runnable {
         override fun run() {
@@ -144,6 +154,7 @@ class KeycapView(
         setWillNotDraw(false)
         isClickable = true
         isFocusable = true
+        isLongClickable = onLongPress != null
         contentDescription = glyph.semantic
     }
 
@@ -157,19 +168,34 @@ class KeycapView(
         when (event.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> {
                 handler.removeCallbacks(repeatRunnable)
+                handler.removeCallbacks(longPressRunnable)
+                longPressFired = false
                 setPressedState(true)
                 if (!actOnRelease) {
                     if (repeat) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     action()
                 }
                 if (repeat) handler.postDelayed(repeatRunnable, 350)
+                if (onLongPress != null) {
+                    handler.postDelayed(longPressRunnable, ViewConfiguration.getLongPressTimeout().toLong())
+                }
+                return true
+            }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                // Dragging off the key cancels the hold, like a launcher icon.
+                if (onLongPress != null && !longPressFired &&
+                    (event.x < 0f || event.y < 0f || event.x > width || event.y > height)
+                ) {
+                    handler.removeCallbacks(longPressRunnable)
+                }
                 return true
             }
             android.view.MotionEvent.ACTION_UP -> {
                 val wasPressed = pressed
+                handler.removeCallbacks(longPressRunnable)
                 setPressedState(false)
                 handler.removeCallbacks(repeatRunnable)
-                if (wasPressed && actOnRelease) {
+                if (wasPressed && actOnRelease && !longPressFired) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                     action()
                 }
@@ -177,6 +203,7 @@ class KeycapView(
                 return true
             }
             android.view.MotionEvent.ACTION_CANCEL -> {
+                handler.removeCallbacks(longPressRunnable)
                 setPressedState(false)
                 handler.removeCallbacks(repeatRunnable)
                 return true
@@ -200,11 +227,17 @@ class KeycapView(
             action()
             return true
         }
+        if (actionId == AccessibilityNodeInfo.ACTION_LONG_CLICK && onLongPress != null) {
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            onLongPress.invoke()
+            return true
+        }
         return super.performAccessibilityAction(actionId, arguments)
     }
 
     override fun onDetachedFromWindow() {
         handler.removeCallbacks(repeatRunnable)
+        handler.removeCallbacks(longPressRunnable)
         super.onDetachedFromWindow()
     }
 
@@ -345,6 +378,9 @@ class HomeCardView(context: Context, private val palette: Palette) : View(contex
         updateAccessibility()
         invalidate()
     }
+
+    /** Package under the cursor; used by the enter long-press menu. */
+    fun selectedPackage(): String? = rows.getOrNull(selected)?.packageName
 
     fun setSelected(index: Int, animate: Boolean = true) {
         val next = index.coerceIn(0, (rows.size - 1).coerceAtLeast(0))
@@ -566,6 +602,7 @@ fun keycap(
     emphasized: Boolean = false,
     repeat: Boolean = false,
     actOnRelease: Boolean = false,
+    onLongPress: (() -> Unit)? = null,
     action: () -> Unit,
 ): KeycapView = KeycapView(
     context = context,
@@ -577,14 +614,15 @@ fun keycap(
     actOnRelease = actOnRelease,
     iconSizeDp = iconSizeDp,
     action = action,
+    onLongPress = onLongPress,
 ).apply {
     layoutParams = LinearLayout.LayoutParams(context.dpI(widthDp), context.dpI(heightDp))
 }
 
 /**
  * The control column: up, enter, down, then an optional left/right page key.
- * Home uses 62x60 keys with a boxed right key; the apps page uses 74x56 keys,
- * a boxed left key and 48 dp of empty space below.
+ * Both screens use 62x60 keys; home puts a right key 20 dp below down, apps
+ * puts a left key and then the settings key below that.
  */
 fun navPad(
     context: Context,
@@ -601,6 +639,7 @@ fun navPad(
     onDown: () -> Unit,
     onLeft: (() -> Unit)? = null,
     onRight: (() -> Unit)? = null,
+    onEnterLongPress: (() -> Unit)? = null,
 ): LinearLayout {
     val pad = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -616,6 +655,7 @@ fun navPad(
         keycap(
             context, palette, Glyph.ENTER, keyWidthDp, keyHeightDp, iconSizeDp,
             emphasized = emphasizeEnter, actOnRelease = true, action = onEnter,
+            onLongPress = onEnterLongPress,
         ),
     )
     pad.addView(spacer(context, gapDp))

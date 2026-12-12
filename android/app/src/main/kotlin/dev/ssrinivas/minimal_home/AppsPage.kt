@@ -29,6 +29,7 @@ class AppsPage(
     context: Context,
     private val palette: Palette,
     private val onLaunch: (String) -> Unit,
+    private val onMenu: () -> Unit,
     private val onSettings: () -> Unit,
     private val onLeft: () -> Unit,
 ) : FrameLayout(context) {
@@ -71,7 +72,7 @@ class AppsPage(
         searchBox.apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(context.dpI(14f), 0, context.dpI(14f), 0)
+            setPadding(context.dpI(16f), 0, context.dpI(16f), 0)
             background = searchDrawable(context, palette, false)
             isClickable = true
             setOnClickListener {
@@ -82,7 +83,7 @@ class AppsPage(
         val prompt = TextView(context).apply {
             text = "${palette.prompt} "
             typeface = palette.typeface(context)
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, context.textPx(palette, 15f))
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, context.textPx(palette, 17f))
             setTextColor(palette.accent)
             includeFontPadding = false
             gravity = Gravity.CENTER_VERTICAL
@@ -93,7 +94,7 @@ class AppsPage(
 
         search.apply {
             typeface = palette.typeface(context)
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, context.textPx(palette, 15f))
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, context.textPx(palette, 17f))
             setTextColor(palette.fg)
             setHintTextColor(palette.muted)
             hint = "search apps"
@@ -108,7 +109,7 @@ class AppsPage(
             // it as an accent block like the Flutter build.
             textCursorDrawable = GradientDrawable().apply {
                 setColor(palette.accent)
-                setSize(context.dpI(8f), context.dpI(18f))
+                setSize(context.dpI(9f), context.dpI(20f))
             }
             setOnFocusChangeListener { _, focused ->
                 searchBox.background = searchDrawable(context, palette, focused)
@@ -129,7 +130,7 @@ class AppsPage(
             text = "x"
             gravity = Gravity.CENTER
             typeface = palette.typeface(context)
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, context.textPx(palette, 20f))
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, context.textPx(palette, 22f))
             setTextColor(palette.muted)
             includeFontPadding = false
             contentDescription = "clear search"
@@ -144,11 +145,11 @@ class AppsPage(
             visibility = GONE
             isClickable = false
         }
-        searchBox.addView(clearWrap, LinearLayout.LayoutParams(context.dpI(44f), context.dpI(44f)))
+        searchBox.addView(clearWrap, LinearLayout.LayoutParams(context.dpI(48f), context.dpI(48f)))
 
         column.addView(
             searchBox,
-            LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, context.dpI(52f)),
+            LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, context.dpI(64f)),
         )
         column.addView(View(context), LinearLayout.LayoutParams(1, context.dpI(14f)))
 
@@ -228,6 +229,10 @@ class AppsPage(
             onEnter = {
                 hideKeyboard()
                 enterSelection()
+            },
+            onEnterLongPress = {
+                hideKeyboard()
+                onMenu()
             },
             onDown = {
                 hideKeyboard()
@@ -369,6 +374,12 @@ class AppsPage(
         val offset = if (target == 0) 0 else (list.height * 0.4f - rowHeightPx / 2f).roundToInt().coerceAtLeast(0)
         if (wrapped) list.setSelectionFromTop(position, offset)
         else list.smoothScrollToPositionFromTop(position, offset, 160)
+    }
+
+    /** Package under the cursor, for the enter long-press menu. */
+    fun selectedPackage(): String? {
+        if (filtered.isEmpty()) return null
+        return filtered[selected.coerceIn(0, filtered.size - 1)].packageName
     }
 
     private fun enterSelection() {
