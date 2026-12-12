@@ -139,12 +139,11 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   Rows are **not tappable**.
 - Card + pad group is vertically centred between the battery header and the
   phone/camera row; the card keeps its original top edge but runs down to the
-  bottom keys. The pad's `up` key is top-aligned with the card's top edge, so a
-  gap opens above the bottom info key. Home pad: 62×60 keys, one 12 dp gap,
-  Lucide 26 px icons; `enter`
-  has an accent top face. A separate **info key** (a small lowercase `i` inside
-  a thin circle, drawn as text) sits at the bottom of the right column, 12 dp
-  above the camera key, and opens the app menu. `up`/`down` fire on
+  bottom keys. The pad is top-aligned with the card's top edge: `up`, `enter`,
+  `down` then the info key, all 12 dp apart, so the bottom of the column clears
+  the camera. Home pad: 62×60 keys, one 12 dp gap, Lucide 26 px icons; `enter`
+  has an accent top face. The **info key** (a small lowercase `i` inside a thin
+  circle, drawn as text) sits 12 dp below `down` and opens the app menu. `up`/`down` fire on
   press and auto-repeat (350 ms, then every 110 ms); `enter` and the menu key
   fire on release. The menu is a **headerless in-window strip**, not a Dialog,
   only as tall as its rows, so the pad stays live. It reuses the recessed

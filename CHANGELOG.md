@@ -25,8 +25,8 @@
   toggles the strip, Back also closes it, and a faint close hint sits above it.
   The pad is up/enter/down; horizontal swipes switch pages. On the apps screen
   the arrows sit under the search box and the settings key is bottom-right. On
-  home the pad's `up` key aligns with the card's top edge, leaving a gap above
-  the info key.
+  home the pad's `up` key aligns with the card's top edge and the info key sits
+  directly below `down`.
 - Optional generated lock-screen wallpaper.
 - Favourites editor, settings sheet and system Home-app shortcut.
 - No internet permission, ads, analytics or accounts.

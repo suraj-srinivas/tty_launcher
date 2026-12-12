@@ -120,7 +120,10 @@ class HomePage(
         middle.addView(card, cardLp)
         val gap = View(context)
         middle.addView(gap, LinearLayout.LayoutParams(context.dpI(12f), 1))
-        val rightColumn = FrameLayout(context)
+        val rightColumn = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        }
         val pad = navPad(
             context,
             palette,
@@ -133,28 +136,14 @@ class HomePage(
             onEnter = onEnter,
             onDown = onDown,
         )
-        rightColumn.addView(
-            pad,
-            FrameLayout.LayoutParams(
-                LayoutParams.WRAP_CONTENT,
-                LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.CENTER_HORIZONTAL,
-            ),
-        )
-        // The info key sits at the bottom of the column, 12 dp above the camera
-        // because the middle reserves that gap below the card.
+        rightColumn.addView(pad, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        rightColumn.addView(View(context), LinearLayout.LayoutParams(1, context.dpI(12f)))
+        // The info key sits directly below down, lifting it off the bottom edge.
         val infoKey = keycap(
             context, palette, Glyph.INFO, 62f, 60f, 26f,
             actOnRelease = true, description = "app options", action = onMenu,
         )
-        rightColumn.addView(
-            infoKey,
-            FrameLayout.LayoutParams(
-                context.dpI(62f),
-                context.dpI(60f),
-                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-            ),
-        )
+        rightColumn.addView(infoKey, LinearLayout.LayoutParams(context.dpI(62f), context.dpI(60f)))
         middle.addView(rightColumn, LinearLayout.LayoutParams(context.dpI(62f), LayoutParams.MATCH_PARENT))
         middleWrap.addView(
             middle,
