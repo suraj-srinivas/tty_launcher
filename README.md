@@ -51,9 +51,9 @@ stock system launcher.
   scrolling is disabled inside the card). Nothing in the list is
   tappable: the pad moves an accent `>` cursor, and `enter` launches.
   `up`/`down` auto-repeat while held. The card and pad group is vertically
-  centred between the battery header and the phone/camera row; the four-button
-  column is centred vertically against the card. The info key (a small circled
-  `i`) follows `down` after one gap and opens the app menu. Keycaps use
+  centred between the battery header and the phone/camera row; the four buttons
+  form `up`/`down`, a wider gutter, then `enter`/info, centred vertically against
+  the card. The info key (a small circled `i`) opens the app menu. Keycaps use
   a subtle 8-bit bevel: 8 dp rounded corners, a 2 dp top/left highlight and
   bottom/right shade, and a
   flat inset top face. There is no button outline or outer shadow; `enter` is a
