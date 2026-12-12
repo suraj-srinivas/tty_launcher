@@ -49,41 +49,40 @@ stock system launcher.
   terminal panel with the favourites. It is the same height as the four-key pad,
   showing 10 apps at default type; extra favourites are revealed by the pad
   (touch scrolling is disabled inside the card). Nothing in the list is
-  tappable: the right-hand pad moves an accent `>` cursor, and `enter` launches.
+  tappable: the pad moves an accent `>` cursor, and `enter` launches.
   `up`/`down` auto-repeat while held. The card and pad group is vertically
   centred between the battery header and the phone/camera row; the pad is
-  centred against the card. The home page arrow is a `right` key 12 dp below
-  `down`. Keycaps use a subtle 8-bit bevel: 8 dp rounded corners, a 2 dp
-  top/left highlight and bottom/right shade, and a flat inset top face. There is
-  no button outline or outer shadow; `enter` is a solid accent key with a
-  page-coloured glyph (ink on paper). Holding `enter` opens an in-window app
-  strip in the terminal-card style — a `>` cursor on bold accent, no row fill —
-  with uninstall and app info, plus reorder on the home screen; the arrows move
-  the cursor and `enter` activates. Reorder turns the arrows into a move
-  cursor and floats a faint `(use arrows to move, enter to confirm)` line above
-  the card;
-  cursor (↕) until `enter` confirms or Back cancels. The terminal card is a
-  recessed panel with rounded 10 dp corners, a 2 dp inset bevel and a thin
-  outline.
+  centred against the card. The fourth pad key is an info key (a small `i`) that opens
+  the app menu; all four keys share one gap. Keycaps use a subtle 8-bit bevel:
+  8 dp rounded corners, a 2 dp top/left highlight and bottom/right shade, and a
+  flat inset top face. There is no button outline or outer shadow; `enter` is a
+  solid accent key with a page-coloured glyph (ink on paper). The app menu is a
+  short in-window strip in the terminal-card style — `>` on the selected row in
+  bold accent, no row fill — with uninstall and app info, plus reorder on the
+  home screen; the arrows move the cursor and `enter` activates. Reorder turns
+  the arrows into a move cursor (↕) and floats a faint
+  `(use arrows to move, enter to confirm)` line above the card until `enter`
+  confirms or Back cancels. The terminal card is a recessed panel with rounded
+  10 dp corners, a 2 dp inset bevel and a thin outline.
 - **Screen 2** — a boxed 64 dp inline search above the alphabetical app list, in
   the same recessed terminal card as screen 1 and with the same 16 dp side
-  margins.
-  The search field is the only blinking cursor (an accent block caret); list
-  selection is accent `>` text. The arrows sit directly under the search box and
-  the 62×60 settings key is bottom-right. Typing filters
+  margins. The search field is the only blinking cursor (an accent block
+  caret); list selection is accent `>` text. The fourth pad key is the
+  app-options key for the selected row, sitting under the search box; the 62×60
+  settings key at the bottom-right opens the launcher settings. Typing filters
   live; dragging the list carries the cursor to the row nearest the card centre.
-  While the keyboard is up the right column lifts so `up`, `enter` and `down`
-  stay tappable. Leaving the screen clears an active search and drops the
-  keyboard.
+  While the keyboard is up only the bottom settings key lifts, so it stays
+  tappable. Leaving the screen clears an active search and drops the keyboard.
+- **Page switching** — horizontal swipes move between the two screens (swipe
+  left for apps, right for home); the pad no longer has page arrows.
 - **Bottom keys** — phone and camera are wide icon keycaps. A missing
   dialer/camera opens the apps screen instead.
-- **Settings** (hold still on the home screen until release, or the settings
-  key) — preset picker, lock-screen wallpaper, favourites editor, shortcut to
-  the system Home-app setting. Swipes never open settings. **Solarized is the
-  default on a fresh install.**
+- **Settings** (hold still on the home screen until release, or the bottom
+  settings key on screen 2) — preset picker, lock-screen wallpaper, favourites
+  editor, shortcut to the system Home-app setting. Swipes never open settings.
+  **Solarized is the default on a fresh install.**
 - Back never exits the launcher: from screen 2 it returns to screen 1, and from
-  the favourites editor it discards the edit. Page swipes and list taps are
-  disabled by design.
+  the favourites editor it discards the edit. List rows are not tappable.
 
 ## Presets
 

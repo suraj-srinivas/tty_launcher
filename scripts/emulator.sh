@@ -102,16 +102,16 @@ run_checks() {
     assert_ui 'content-desc="up"'
     assert_ui 'content-desc="enter"'
     assert_ui 'content-desc="down"'
-    assert_ui 'content-desc="right"'
+    assert_ui 'content-desc="app options"'
     assert_ui 'content-desc="phone"'
     assert_ui 'content-desc="camera"'
     shot home
 
-    tap_desc right
+    adb -s "$SERIAL" shell input swipe 800 1000 200 1000 250
     sleep 1
     assert_ui 'hint="search apps"'
     assert_ui 'class="android.widget.ListView"'
-    assert_ui 'content-desc="left"'
+    assert_ui 'content-desc="app options"'
     assert_ui 'content-desc="open settings"'
     shot apps
 
@@ -122,8 +122,8 @@ run_checks() {
     assert_ui 'text="&gt; '
     shot search
 
-    # Clearing the field restores the full list; the pad still lifts so down is
-    # tappable with the IME up. Tapping it also dismisses the keyboard.
+    # Clearing the field restores the list; down sits above the IME and tapping
+    # it also dismisses the keyboard.
     tap_text x
     sleep 0.6
     tap_desc down
@@ -147,22 +147,22 @@ run_checks() {
     adb -s "$SERIAL" shell input keyevent KEYCODE_BACK
     sleep 0.6
 
-    # Editor back returns to screen 2. The left key returns to screen 1.
-    tap_desc left
+    # Editor back returns to screen 2. A right swipe returns to screen 1.
+    adb -s "$SERIAL" shell input swipe 200 1000 800 1000 250
     sleep 1
-    assert_ui 'content-desc="right"'
+    assert_ui 'content-desc="app options"'
 
     # Back on screen 1 must not leave the launcher.
     adb -s "$SERIAL" shell input keyevent KEYCODE_BACK
     sleep 0.6
-    assert_ui 'content-desc="right"'
+    assert_ui 'content-desc="app options"'
 
     # A slow diagonal swipe must not open settings. The old platform long-press
     # listener fired during this swipe; the stationary-hold detector must not.
     adb -s "$SERIAL" shell input swipe 300 1000 700 1200 700
     sleep 0.8
     python3 "$UI" "$SERIAL" assert-absent 'text="style"' >/dev/null
-    assert_ui 'content-desc="right"'
+    assert_ui 'content-desc="app options"'
 
     # A deliberate stationary hold still opens settings, on release.
     adb -s "$SERIAL" shell input swipe 500 600 500 600 800
@@ -171,7 +171,7 @@ run_checks() {
     shot settings
     adb -s "$SERIAL" shell input keyevent KEYCODE_BACK
     sleep 0.5
-    assert_ui 'content-desc="right"'
+    assert_ui 'content-desc="app options"'
 
     echo "smoke OK"
 }

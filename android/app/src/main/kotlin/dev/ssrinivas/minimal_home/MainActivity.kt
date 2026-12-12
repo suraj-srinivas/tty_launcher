@@ -183,7 +183,6 @@ class MainActivity : Activity() {
             onDown = { moveHome(1) },
             onEnter = { enterHome() },
             onMenu = { homePage?.selectedPackage()?.let { showAppMenu(it, reorder = true) } },
-            onRight = { goToPage(1) },
             onSettings = { showSettings() },
             onPhone = { launchOrApps(AppsRepository.dialerPackages) },
             onCamera = { launchOrApps(AppsRepository.cameraPackages) },
@@ -196,7 +195,6 @@ class MainActivity : Activity() {
             onMenuMove = { moveAppMenu(it) },
             onMenuEnter = { activateAppMenu() },
             onSettings = { showSettings() },
-            onLeft = { goToPage(0) },
         )
 
         newHome.setFavorites(repo.favoriteRows)
@@ -205,7 +203,10 @@ class MainActivity : Activity() {
         newApps.setSelection(appsSelected)
         newApps.revealSelection()
 
-        val newHost = FrameLayout(this)
+        val newHost = SwipeHost(this).apply {
+            swipeEnabled = { appMenuOverlay == null && favoritesOverlay == null && !reorderMode }
+            onPageSwipe = { goToPage(it) }
+        }
         newHost.addView(newHome, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         newHost.addView(newApps, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 

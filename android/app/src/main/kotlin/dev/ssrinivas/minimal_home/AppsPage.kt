@@ -33,7 +33,6 @@ class AppsPage(
     private val onMenuMove: (Int) -> Unit,
     private val onMenuEnter: () -> Unit,
     private val onSettings: () -> Unit,
-    private val onLeft: () -> Unit,
 ) : FrameLayout(context) {
 
     private val searchBox = LinearLayout(context)
@@ -224,7 +223,6 @@ class AppsPage(
             keyHeightDp = 60f,
             iconSizeDp = 26f,
             gapDp = 12f,
-            pageGapDp = 12f,
             emphasizeEnter = true,
             onUp = {
                 hideKeyboard()
@@ -234,17 +232,13 @@ class AppsPage(
                 hideKeyboard()
                 if (menuOpen) onMenuEnter() else enterSelection()
             },
-            onEnterLongPress = {
-                hideKeyboard()
-                onMenu()
-            },
             onDown = {
                 hideKeyboard()
                 if (menuOpen) onMenuMove(1) else moveSelection(1)
             },
-            onLeft = {
+            onMenu = {
                 hideKeyboard()
-                onLeft()
+                onMenu()
             },
         )
         rightColumn.addView(pad, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))

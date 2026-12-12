@@ -77,6 +77,7 @@ enum class Glyph(val asset: String, val semantic: String) {
     PHONE("icons/phone.png", "phone"),
     CAMERA("icons/camera.png", "camera"),
     SETTINGS("icons/settings.png", "open settings"),
+    INFO("", "app options"),
 }
 
 object Icons {
@@ -108,8 +109,8 @@ class KeycapView(
     private val repeat: Boolean = false,
     private val actOnRelease: Boolean = false,
     private val iconSizeDp: Float = 24f,
+    private val description: String? = null,
     private val action: () -> Unit,
-    private val onLongPress: (() -> Unit)? = null,
 ) : View(context) {
     private val handler = Handler(Looper.getMainLooper())
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -120,7 +121,7 @@ class KeycapView(
         isFilterBitmap = true
         isDither = true
     }
-    private val icon: Bitmap = Icons.bitmap(context, glyph)
+    private val icon: Bitmap? = if (glyph == Glyph.INFO) null else Icons.bitmap(context, glyph)
     private val corner = context.dp(8f)
     private val faceCorner = context.dp(6f)
     private val rect = RectF()
@@ -133,14 +134,6 @@ class KeycapView(
     private val bgFilter = PorterDuffColorFilter(palette.bg, PorterDuff.Mode.SRC_IN)
     private val mutedFilter = PorterDuffColorFilter(palette.muted, PorterDuff.Mode.SRC_IN)
     private var pressed = false
-    private var longPressFired = false
-
-    private val longPressRunnable = Runnable {
-        if (!pressed) return@Runnable
-        longPressFired = true
-        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        onLongPress?.invoke()
-    }
 
     private val repeatRunnable = object : Runnable {
         override fun run() {
@@ -154,8 +147,7 @@ class KeycapView(
         setWillNotDraw(false)
         isClickable = true
         isFocusable = true
-        isLongClickable = onLongPress != null
-        contentDescription = glyph.semantic
+        contentDescription = description ?: glyph.semantic
     }
 
     fun setPressedState(value: Boolean) {
@@ -168,34 +160,19 @@ class KeycapView(
         when (event.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> {
                 handler.removeCallbacks(repeatRunnable)
-                handler.removeCallbacks(longPressRunnable)
-                longPressFired = false
                 setPressedState(true)
                 if (!actOnRelease) {
                     if (repeat) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     action()
                 }
                 if (repeat) handler.postDelayed(repeatRunnable, 350)
-                if (onLongPress != null) {
-                    handler.postDelayed(longPressRunnable, ViewConfiguration.getLongPressTimeout().toLong())
-                }
-                return true
-            }
-            android.view.MotionEvent.ACTION_MOVE -> {
-                // Dragging off the key cancels the hold, like a launcher icon.
-                if (onLongPress != null && !longPressFired &&
-                    (event.x < 0f || event.y < 0f || event.x > width || event.y > height)
-                ) {
-                    handler.removeCallbacks(longPressRunnable)
-                }
                 return true
             }
             android.view.MotionEvent.ACTION_UP -> {
                 val wasPressed = pressed
-                handler.removeCallbacks(longPressRunnable)
                 setPressedState(false)
                 handler.removeCallbacks(repeatRunnable)
-                if (wasPressed && actOnRelease && !longPressFired) {
+                if (wasPressed && actOnRelease) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                     action()
                 }
@@ -203,7 +180,6 @@ class KeycapView(
                 return true
             }
             android.view.MotionEvent.ACTION_CANCEL -> {
-                handler.removeCallbacks(longPressRunnable)
                 setPressedState(false)
                 handler.removeCallbacks(repeatRunnable)
                 return true
@@ -227,17 +203,11 @@ class KeycapView(
             action()
             return true
         }
-        if (actionId == AccessibilityNodeInfo.ACTION_LONG_CLICK && onLongPress != null) {
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            onLongPress.invoke()
-            return true
-        }
         return super.performAccessibilityAction(actionId, arguments)
     }
 
     override fun onDetachedFromWindow() {
         handler.removeCallbacks(repeatRunnable)
-        handler.removeCallbacks(longPressRunnable)
         super.onDetachedFromWindow()
     }
 
@@ -315,16 +285,82 @@ class KeycapView(
         }
 
         val size = context.dp(iconSizeDp)
-        val left = (topRect.left + topRect.right - size) / 2f
-        val top = (topRect.top + topRect.bottom - size) / 2f
-        iconPaint.colorFilter = when {
-            inverted -> bgFilter
-            boxed -> accentFilter
-            pressed -> fgFilter
-            else -> mutedFilter
+        val bitmap = icon
+        if (bitmap == null) {
+            // A small lowercase "i" reads as an info key without borrowing the
+            // sliders glyph that belongs to launcher settings.
+            iconPaint.colorFilter = null
+            iconPaint.color = palette.accent
+            iconPaint.textAlign = Paint.Align.CENTER
+            iconPaint.typeface = palette.typeface(context)
+            iconPaint.textSize = size * 0.72f
+            val fm = iconPaint.fontMetrics
+            val baseline = (topRect.top + topRect.bottom) / 2f - (fm.ascent + fm.descent) / 2f
+            canvas.drawText("i", (topRect.left + topRect.right) / 2f, baseline, iconPaint)
+        } else {
+            val left = (topRect.left + topRect.right - size) / 2f
+            val top = (topRect.top + topRect.bottom - size) / 2f
+            iconPaint.colorFilter = when {
+                inverted -> bgFilter
+                boxed -> accentFilter
+                pressed -> fgFilter
+                else -> mutedFilter
+            }
+            iconRect.set(left, top, left + size, top + size)
+            canvas.drawBitmap(bitmap, null, iconRect, iconPaint)
         }
-        iconRect.set(left, top, left + size, top + size)
-        canvas.drawBitmap(icon, null, iconRect, iconPaint)
+    }
+}
+
+/**
+ * Host for the two screens. Horizontal drags switch pages; nothing is intercepted
+ * until the gesture is clearly horizontal, so vertical list scrolling, taps,
+ * keycaps and the home hold-to-settings all keep working.
+ */
+class SwipeHost(context: Context) : FrameLayout(context) {
+    var swipeEnabled: () -> Boolean = { true }
+    var onPageSwipe: (Int) -> Unit = {}
+
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private val minDistance = context.dp(56f)
+    private var downX = 0f
+    private var downY = 0f
+    private var swiping = false
+
+    override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                downX = ev.x
+                downY = ev.y
+                swiping = false
+            }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                if (!swipeEnabled()) return false
+                val dx = ev.x - downX
+                val dy = ev.y - downY
+                if (!swiping && kotlin.math.abs(dx) > slop &&
+                    kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f
+                ) {
+                    swiping = true
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    override fun onTouchEvent(ev: android.view.MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            android.view.MotionEvent.ACTION_UP -> {
+                val dx = ev.x - downX
+                if (swiping && kotlin.math.abs(dx) > minDistance) {
+                    onPageSwipe(if (dx < 0f) 1 else 0)
+                }
+                swiping = false
+            }
+            android.view.MotionEvent.ACTION_CANCEL -> swiping = false
+        }
+        return true
     }
 }
 
@@ -620,7 +656,7 @@ fun keycap(
     emphasized: Boolean = false,
     repeat: Boolean = false,
     actOnRelease: Boolean = false,
-    onLongPress: (() -> Unit)? = null,
+    description: String? = null,
     action: () -> Unit,
 ): KeycapView = KeycapView(
     context = context,
@@ -631,8 +667,8 @@ fun keycap(
     repeat = repeat,
     actOnRelease = actOnRelease,
     iconSizeDp = iconSizeDp,
+    description = description,
     action = action,
-    onLongPress = onLongPress,
 ).apply {
     layoutParams = LinearLayout.LayoutParams(context.dpI(widthDp), context.dpI(heightDp))
 }
@@ -649,15 +685,12 @@ fun navPad(
     keyHeightDp: Float = 56f,
     iconSizeDp: Float = 24f,
     gapDp: Float = 12f,
-    pageGapDp: Float = 20f,
     bottomPadDp: Float = 0f,
     emphasizeEnter: Boolean = false,
     onUp: () -> Unit,
     onEnter: () -> Unit,
     onDown: () -> Unit,
-    onLeft: (() -> Unit)? = null,
-    onRight: (() -> Unit)? = null,
-    onEnterLongPress: (() -> Unit)? = null,
+    onMenu: (() -> Unit)? = null,
 ): LinearLayout {
     val pad = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -673,32 +706,20 @@ fun navPad(
         keycap(
             context, palette, Glyph.ENTER, keyWidthDp, keyHeightDp, iconSizeDp,
             emphasized = emphasizeEnter, actOnRelease = true, action = onEnter,
-            onLongPress = onEnterLongPress,
         ),
     )
     pad.addView(spacer(context, gapDp))
     pad.addView(
         keycap(context, palette, Glyph.DOWN, keyWidthDp, keyHeightDp, iconSizeDp, repeat = true, action = onDown),
     )
-    if (onLeft != null || onRight != null) {
-        pad.addView(spacer(context, pageGapDp))
-        if (onLeft != null) {
-            pad.addView(
-                keycap(
-                    context, palette, Glyph.LEFT, keyWidthDp, keyHeightDp, iconSizeDp,
-                    boxed = true, actOnRelease = true, action = onLeft,
-                ),
-            )
-        }
-        if (onLeft != null && onRight != null) pad.addView(spacer(context, gapDp))
-        if (onRight != null) {
-            pad.addView(
-                keycap(
-                    context, palette, Glyph.RIGHT, keyWidthDp, keyHeightDp, iconSizeDp,
-                    boxed = true, actOnRelease = true, action = onRight,
-                ),
-            )
-        }
+    if (onMenu != null) {
+        pad.addView(spacer(context, gapDp))
+        pad.addView(
+            keycap(
+                context, palette, Glyph.INFO, keyWidthDp, keyHeightDp, iconSizeDp,
+                boxed = true, actOnRelease = true, description = "app options", action = onMenu,
+            ),
+        )
     }
     if (bottomPadDp > 0f) pad.addView(spacer(context, bottomPadDp))
     return pad

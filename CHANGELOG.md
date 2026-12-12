@@ -24,8 +24,10 @@
   floating above the card. The menu is a short, headerless terminal-style strip:
   `>` on the selected row in bold accent, no row fill, and the same 16 sp / 1.6
   line spacing as the card. All four pad keys share one 12 dp gap on both
-  screens; on the apps screen they sit under the search box and the settings
-  key is bottom-right.
+  screens; the fourth is a small `i` info key that opens the app menu, and the
+  enter long-press is gone. On the apps screen the pad sits under the search
+  box and the launcher-settings key is bottom-right. Horizontal swipes switch
+  pages.
 - Optional generated lock-screen wallpaper.
 - Favourites editor, settings sheet and system Home-app shortcut.
 - No internet permission, ads, analytics or accounts.

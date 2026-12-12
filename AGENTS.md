@@ -138,24 +138,23 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   Rows are **not tappable**.
 - Card + pad group is vertically centred between the battery header and the
   phone/camera row; the pad is centred against the card. Home pad: 62×60 keys,
-  12 dp gaps, Lucide 26 px icons; `enter` has an accent top face. The page `right`
-  key is fill-only and **12 dp below `down`**, so all four pad keys are equidistant. `up`/`down` fire on press and
-  auto-repeat (350 ms, then every 110 ms); `enter`/page keys fire on release.
-  Holding `enter` for the platform long-press timeout opens the app menu instead
-  of launching: on home that is `reorder`, `uninstall` and `app info`; on apps
-  just `uninstall` and `app info`. Dragging off the key cancels the hold. The
-  menu is a **headerless in-window strip**, not a Dialog, only as tall as its
-  rows, so the pad stays live. It reuses the recessed `TerminalPanel` and the
-  card's text style: the selected row is `> label` bold accent, idle rows are
-  `  label` in fg, with no row fill. `up`/`down` move the `>` cursor, `enter`
-  activates, Back closes. There is no scrim; rows are also tappable. `reorder` closes the sheet and
-  puts the favourites card in move mode: the cursor becomes `↕`, a 10 sp hint
-  `(use arrows to move, enter to confirm)` floats above the card's top edge in
-  40% muted (outside the panel, following the centred card), `up`/`down`
-  (including auto-repeat) move the selected app through the list, `enter`
-  confirms, and Back — or leaving the page — cancels and restores the old order.
-  Haptics: selection click per initial step, light impact for enter/actions,
-  long-press for the menu.
+  one 12 dp gap, Lucide 26 px icons; `enter` has an accent top face and the
+  fourth key is an **info key** (a small lowercase `i`, drawn as text) that
+  opens the app menu. `up`/`down` fire on
+  press and auto-repeat (350 ms, then every 110 ms); `enter` and the menu key
+  fire on release. The menu is a **headerless in-window strip**, not a Dialog,
+  only as tall as its rows, so the pad stays live. It reuses the recessed
+  `TerminalPanel` and the card's text style: the selected row is `> label` bold
+  accent, idle rows are `  label` in fg, with no row fill. `up`/`down` move the
+  `>` cursor, `enter` activates, Back closes. There is no scrim; rows are also
+  tappable. It carries `reorder` on home, plus `uninstall` and `app info`.
+  `reorder` closes the strip and puts the favourites card in move mode: the
+  cursor becomes `↕`, a 10 sp hint `(use arrows to move, enter to confirm)`
+  floats above the card's top edge in 40% muted (outside the panel, following
+  the centred card), `up`/`down` (including auto-repeat) move the selected app
+  through the list, `enter` confirms, and Back — or leaving the page — cancels
+  and restores the old order. Haptics: selection click per initial step, light
+  impact for enter/actions; there is no enter long-press.
 - Bottom: icon keycaps **phone** and **camera** (150×60 dp). Missing
   dialer/camera falls back to opening the apps page.
 - Hold still anywhere (except keys) and release to open settings. Swipes never
@@ -178,21 +177,22 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   the card. `[A]` headers are 11 sp; rows 16 sp at 1.6 line height. Selected row is accent
   `> app`, idle rows a leading space. The search field is the **only** blinking
   cursor (an accent block caret). Rows are not tappable; the pad moves the cursor
-  and `enter` launches. Holding `enter` opens the app menu for the selected row
-  (and drops the keyboard first). `up`/`down` repeat as above. Touch scrolling is allowed;
+  and `enter` launches. The fourth pad key is the app-options key for the selected
+  row (and drops the keyboard first). `up`/`down` repeat as above. Touch scrolling is allowed;
   the cursor snaps to the row nearest the card centre.
-- Pad has `up`, `enter`, `down`, then a fill-only `left` arrow (62×60, 26 px
-  icons, 12 dp below `down`) immediately under the search box; the 62×60 settings
-  key is anchored to the bottom of the right column. While the keyboard is up
-  only the settings key lifts, by the IME inset beyond a **146 dp clearance**
-  (cap 220 dp); the pad is already above the IME.
+- Pad has `up`, `enter`, `down`, then a 62×60 info key (small `i`), one gap below
+  `down`, immediately under the search box; the real 62×60 settings key (sliders,
+  launcher settings) is anchored to the bottom of the right column.
+  While the keyboard is up only the bottom settings key lifts, by the IME inset
+  beyond a **146 dp clearance** (cap 220 dp); the pad is already above the IME.
 - Both pages stay mounted; the inactive one is `INVISIBLE`, not `GONE`, so
   returning is instant.
 
 ### Shared
 
-- Page switches animate horizontally over 220 ms; page swipes are disabled.
-  Only the arrows switch pages.
+- Page switches animate horizontally over 220 ms. Horizontal swipes switch pages
+  (left for apps, right for home); they are suppressed while the app menu, the
+  favourites editor or reorder mode is active. The pad no longer has page arrows.
 - Status bar hidden (insets controller); navigation bar stays and is padded
   under by the root view. Re-hidden on resume and window focus.
 - Back never leaves the launcher. On API 33+ an `OnBackInvokedCallback` replaces
@@ -386,7 +386,11 @@ JetBrains Mono OFL, VT323 OFL, IBM Plex Mono OFL, Ubuntu Mono UFL. Icons:
 23. **`ACTION_DELETE` needs `REQUEST_DELETE_PACKAGES`.** Without it the system
     installer logs `does not have android.permission.REQUEST_DELETE_PACKAGES` and
     closes without a prompt. It is a normal permission; no runtime request.
-24. **The emulator uses gesture navigation; the phone uses 3-button.** The nav
+24. **Page swipes live on the host.** `SwipeHost` only intercepts once a drag
+    is clearly horizontal, so vertical `ListView` scrolling, key taps and the
+    stationary hold-to-settings still reach the page. Swipes are suppressed
+    while the app menu, favourites editor or reorder mode is up.
+25. **The emulator uses gesture navigation; the phone uses 3-button.** The nav
     inset changes, so absolute tap coordinates drift by ~24 dp. Use
     `scripts/ui.py`, which parses the current `uiautomator` bounds, instead of
     fixed points for emulator tests.

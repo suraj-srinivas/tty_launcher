@@ -25,7 +25,6 @@ class HomePage(
     private val onDown: () -> Unit,
     private val onEnter: () -> Unit,
     private val onMenu: () -> Unit,
-    private val onRight: () -> Unit,
     private val onSettings: () -> Unit,
     private val onPhone: () -> Unit,
     private val onCamera: () -> Unit,
@@ -128,13 +127,11 @@ class HomePage(
             keyHeightDp = 60f,
             iconSizeDp = 26f,
             gapDp = 12f,
-            pageGapDp = 12f,
             emphasizeEnter = true,
             onUp = onUp,
             onEnter = onEnter,
-            onEnterLongPress = onMenu,
             onDown = onDown,
-            onRight = onRight,
+            onMenu = onMenu,
         )
         middle.addView(pad, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         middleWrap.addView(
