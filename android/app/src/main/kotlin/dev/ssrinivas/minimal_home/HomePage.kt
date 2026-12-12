@@ -2,6 +2,7 @@ package dev.ssrinivas.minimal_home
 
 import android.content.Context
 import android.os.SystemClock
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -34,6 +35,15 @@ class HomePage(
     private val date = TextView(context)
     private val battery = BatteryMeterView(context, palette)
     val card = HomeCardView(context, palette)
+    private val reorderHint = TextView(context).apply {
+        text = "(use arrows to move, enter to confirm)"
+        typeface = palette.typeface(context)
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, context.textPx(palette, 10f))
+        setTextColor(Palette.withAlpha(palette.muted, 0.40f))
+        includeFontPadding = false
+        setPadding(context.dpI(18f), 0, 0, 0)
+        visibility = View.GONE
+    }
 
     private var selected = 0
     private val longPressMs = 600L
@@ -99,7 +109,10 @@ class HomePage(
         )
 
         // Middle: card + pad, centred between the header and the bottom keys.
-        val middleWrap = FrameLayout(context)
+        val middleWrap = FrameLayout(context).apply {
+            clipChildren = false
+            clipToPadding = false
+        }
         val middle = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -128,6 +141,16 @@ class HomePage(
             middle,
             FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER),
         )
+        // A faint caption floating just above the card's top edge. Its
+        // position follows the centred card, so it works at any page height.
+        middleWrap.addView(
+            reorderHint,
+            FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START),
+        )
+        middleWrap.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val cardTop = middle.top + card.top
+            reorderHint.translationY = (cardTop - reorderHint.height - context.dp(6f)).toFloat()
+        }
         column.addView(
             middleWrap,
             LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f),
@@ -203,6 +226,7 @@ class HomePage(
     /** Enter long-press reorder mode: arrows move the app, enter confirms. */
     fun setReorderMode(on: Boolean) {
         card.setReorderMode(on)
+        reorderHint.visibility = if (on) View.VISIBLE else View.GONE
     }
 
     /** Package under the cursor, for the enter long-press menu. */

@@ -496,7 +496,7 @@ class MainActivity : Activity() {
         val panel = TerminalPanel(this, palette).apply { isClickable = true }
         val rowsBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dpI(18f), dpI(8f), dpI(18f), dpI(8f))
+            setPadding(dpI(18f), dpI(14f), dpI(18f), dpI(12f))
         }
         panel.addView(rowsBox, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
@@ -533,19 +533,22 @@ class MainActivity : Activity() {
     private fun menuRow(label: String, onClick: () -> Unit): AppMenuRow {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dpI(10f), 0, dpI(10f))
             isClickable = true
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             setOnClickListener { onClick() }
         }
+        // Same 16 sp at 1.6 line height as the favourites card, so the rows
+        // breathe exactly like the terminal text.
+        val rowHeight = (textPx(palette, 16f) * 1.6f).toInt()
         val title = TextView(this).apply {
             text = label
             typeface = palette.typeface(this@MainActivity)
             setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(palette, 16f))
+            gravity = Gravity.CENTER_VERTICAL
             includeFontPadding = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        root.addView(title, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        root.addView(title, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, rowHeight))
         return AppMenuRow(root, title, label)
     }
 

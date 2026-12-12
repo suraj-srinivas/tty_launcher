@@ -60,6 +60,8 @@ stock system launcher.
   strip in the terminal-card style — a `>` cursor on bold accent, no row fill —
   with uninstall and app info, plus reorder on the home screen; the arrows move
   the cursor and `enter` activates. Reorder turns the arrows into a move
+  cursor and floats a faint `(use arrows to move, enter to confirm)` line above
+  the card;
   cursor (↕) until `enter` confirms or Back cancels. The terminal card is a
   recessed panel with rounded 10 dp corners, a 2 dp inset bevel and a thin
   outline.

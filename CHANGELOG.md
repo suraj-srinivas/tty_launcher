@@ -20,8 +20,10 @@
   every preset. Long-pressing `enter` opens an in-window menu navigated with the
   arrow keys: a one-tap uninstall (the system still asks to confirm) and app
   info, plus `reorder` on the home screen, which moves the selected favourite
-  with the arrows and confirms on `enter`. The menu is a short, headerless
-  terminal-style strip: `>` on the selected row in bold accent, no row fill. On the apps screen the
+  with the arrows and confirms on `enter`, with a faint instruction line
+  floating above the card. The menu is a short, headerless terminal-style strip: `>` on the
+  selected row in bold accent, no row fill, and the same 16 sp / 1.6 line
+  spacing as the card. On the apps screen the
   arrows sit under the search box and the settings key is bottom-right.
 - Optional generated lock-screen wallpaper.
 - Favourites editor, settings sheet and system Home-app shortcut.
