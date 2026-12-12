@@ -142,13 +142,17 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   key is fill-only and **20 dp below `down`**. `up`/`down` fire on press and
   auto-repeat (350 ms, then every 110 ms); `enter`/page keys fire on release.
   Holding `enter` for the platform long-press timeout opens the app menu instead
-  of launching: on home that is `reorder`, `app info` and `uninstall`; on apps
-  just `app info` and `uninstall`. Dragging off the key cancels the hold.
-  `reorder` closes the sheet and puts the favourites card in move mode: the
-  cursor becomes `↕`, `up`/`down` (including auto-repeat) move the selected app
-  through the list, `enter` confirms, and Back — or leaving the page — cancels
-  and restores the old order. Haptics: selection click per initial step, light
-  impact for enter/actions, long-press for the menu.
+  of launching: on home that is `reorder`, `uninstall` and `app info`; on apps
+  just `uninstall` and `app info`. Dragging off the key cancels the hold. The
+  menu is a **headerless in-window strip**, not a Dialog, only as tall as its
+  rows, so the pad stays live: `up`/`down` move an accent highlight, `enter`
+  activates the highlighted row, Back closes it. There is no scrim; rows are
+  also tappable. `reorder` closes the sheet and
+  puts the favourites card in move mode: the cursor becomes `↕`, `up`/`down`
+  (including auto-repeat) move the selected app through the list, `enter`
+  confirms, and Back — or leaving the page — cancels and restores the old order.
+  Haptics: selection click per initial step, light impact for enter/actions,
+  long-press for the menu.
 - Bottom: icon keycaps **phone** and **camera** (150×60 dp). Missing
   dialer/camera falls back to opening the apps page.
 - Hold still anywhere (except keys) and release to open settings. Swipes never
@@ -166,18 +170,19 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
 - Leaving screen 2 clears an **active** search and drops the keyboard; a quiet
   page keeps its cursor and scroll.
 - Alphabetical app list inside the **same recessed panel** as screen 1, filling from
-  the search box to the 8 dp bottom inset. Screen padding is 16 dp. The settings
-  key lives outside the card, below the left arrow, bottom-aligned with the card.
-  `[A]` headers are 11 sp; rows 16 sp at 1.6 line height. Selected row is accent
+  the search box to the 8 dp bottom inset. Screen padding is 16 dp. The pad sits
+  directly under the search box, and the settings key is bottom-right, outside
+  the card. `[A]` headers are 11 sp; rows 16 sp at 1.6 line height. Selected row is accent
   `> app`, idle rows a leading space. The search field is the **only** blinking
   cursor (an accent block caret). Rows are not tappable; the pad moves the cursor
   and `enter` launches. Holding `enter` opens the app menu for the selected row
   (and drops the keyboard first). `up`/`down` repeat as above. Touch scrolling is allowed;
   the cursor snaps to the row nearest the card centre.
-- Pad has `up`, `enter`, `down`, then a fill-only `left` arrow (62×60, 26 px icons,
-  20 dp below `down`), then a 62×60 settings key 12 dp below that. While the
-  keyboard is up the whole right column lifts by the IME inset beyond a **146 dp
-  clearance**, capped at 220 dp.
+- Pad has `up`, `enter`, `down`, then a fill-only `left` arrow (62×60, 26 px
+  icons, 20 dp below `down`) immediately under the search box; the 62×60 settings
+  key is anchored to the bottom of the right column. While the keyboard is up
+  only the settings key lifts, by the IME inset beyond a **146 dp clearance**
+  (cap 220 dp); the pad is already above the IME.
 - Both pages stay mounted; the inactive one is `INVISIBLE`, not `GONE`, so
   returning is instant.
 

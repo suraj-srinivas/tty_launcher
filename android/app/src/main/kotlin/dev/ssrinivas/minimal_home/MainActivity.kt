@@ -64,6 +64,11 @@ class MainActivity : Activity() {
     private var charging = false
     private var receiverRegistered = false
     private var refreshAppsOnResume = false
+    private var appMenuOverlay: FrameLayout? = null
+    private var appMenuRows: List<AppMenuRow> = emptyList()
+    private var appMenuActions: List<() -> Unit> = emptyList()
+    private var appMenuIndex = 0
+    private val appMenuOpen: Boolean get() = appMenuOverlay != null
     private var reorderMode = false
     private var reorderPackage: String? = null
     private var reorderSnapshot: List<String>? = null
@@ -124,6 +129,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        closeAppMenu()
         handler.removeCallbacks(clockTick)
         if (receiverRegistered) {
             unregisterReceiver(batteryReceiver)
@@ -144,6 +150,10 @@ class MainActivity : Activity() {
     override fun onBackPressed() = handleBack()
 
     private fun handleBack() {
+        if (appMenuOpen) {
+            closeAppMenu()
+            return
+        }
         if (reorderMode) {
             endReorder(commit = false)
             return
@@ -163,6 +173,7 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------------ UI ---
 
     private fun buildUi() {
+        closeAppMenu()
         appsPage?.let { appsSelected = it.selection() }
 
         val newHome = HomePage(
@@ -182,6 +193,8 @@ class MainActivity : Activity() {
             palette,
             onLaunch = { launch(it) },
             onMenu = { appsPage?.selectedPackage()?.let { showAppMenu(it) } },
+            onMenuMove = { moveAppMenu(it) },
+            onMenuEnter = { activateAppMenu() },
             onSettings = { showSettings() },
             onLeft = { goToPage(0) },
         )
@@ -253,6 +266,7 @@ class MainActivity : Activity() {
 
     private fun goToPage(index: Int, animate: Boolean = true) {
         if (index == pageIndex) return
+        closeAppMenu()
         endReorder(commit = true)
         val previous = pageIndex
         if (index == 0) {
@@ -327,6 +341,10 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------ selection ---
 
     private fun moveHome(delta: Int) {
+        if (appMenuOpen) {
+            moveAppMenu(delta)
+            return
+        }
         val count = repo.favoriteRows.size
         if (count == 0) return
         if (reorderMode) {
@@ -339,6 +357,10 @@ class MainActivity : Activity() {
     }
 
     private fun enterHome() {
+        if (appMenuOpen) {
+            activateAppMenu()
+            return
+        }
         if (reorderMode) {
             endReorder(commit = true)
             return
@@ -447,70 +469,133 @@ class MainActivity : Activity() {
 
     /**
      * The enter long-press. Launchers show an icon's shortcuts and app info on
-     * a long press; this is the text-only equivalent, in the same sheet style
-     * as settings. On the home screen it also carries the favourite reorder
-     * actions, since there is no icon to drag.
+     * a long press; this is the text-only equivalent. It is deliberately a
+     * short, headerless strip: just the actions, with the pad driving it.
      */
     private fun showAppMenu(pkg: String, reorder: Boolean = false) {
-        val label = repo.apps.firstOrNull { it.packageName == pkg }?.label
-            ?: runCatching {
-                packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
-            }.getOrDefault(pkg)
+        if (appMenuOpen || reorderMode) return
+        val actions = ArrayList<Pair<String, () -> Unit>>()
+        if (reorder) {
+            actions += "reorder" to {
+                closeAppMenu()
+                startReorder(pkg)
+            }
+        }
+        actions += "uninstall" to {
+            closeAppMenu()
+            uninstallApp(pkg)
+        }
+        actions += "app info" to {
+            closeAppMenu()
+            openAppInfo(pkg)
+        }
 
-        val dialog = Dialog(this)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val content = LinearLayout(this).apply {
+        val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dpI(28f), dpI(16f), dpI(28f), dpI(20f))
+            isClickable = true
+            setPadding(dpI(28f), dpI(8f), dpI(28f), dpI(10f))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(4f)
                 setColor(palette.surface)
             }
         }
-        val handle = View(this).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(2f)
-                setColor(palette.line)
+
+        val rows = ArrayList<AppMenuRow>(actions.size)
+        actions.forEachIndexed { index, entry ->
+            val trailing = if (entry.first == "reorder") "\u2195" else "\u203a"
+            val row = menuRow(entry.first, trailing) {
+                appMenuIndex = index
+                renderAppMenu()
+                activateAppMenu()
             }
+            rows += row
+            panel.addView(row.root, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
-        content.addView(
-            handle,
-            LinearLayout.LayoutParams(dpI(36f), dpI(3f)).apply { gravity = Gravity.CENTER_HORIZONTAL },
+        val overlay = FrameLayout(this)
+        overlay.addView(
+            panel,
+            FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM),
         )
-        content.addView(View(this), LinearLayout.LayoutParams(1, dpI(22f)))
-        content.addView(labelView(palette.label(label), palette.fg, 18f))
-        content.addView(View(this), LinearLayout.LayoutParams(1, dpI(2f)))
-        content.addView(labelView(palette.label(pkg), palette.muted, 11f, letterSpacing = 0.06f))
-        content.addView(View(this), LinearLayout.LayoutParams(1, dpI(14f)))
+        host?.addView(overlay, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        appMenuOverlay = overlay
+        appMenuRows = rows
+        appMenuActions = actions.map { it.second }
+        appMenuIndex = 0
+        appsPage?.setMenuOpen(true)
+        renderAppMenu()
+    }
 
-        if (reorder) {
-            content.addView(sheetRow("reorder", "\u2195") {
-                dialog.dismiss()
-                startReorder(pkg)
-            })
+    private class AppMenuRow(val root: LinearLayout, val title: TextView, val end: TextView)
+
+    private fun menuRow(label: String, trailing: String, onClick: () -> Unit): AppMenuRow {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dpI(8f), dpI(12f), dpI(8f), dpI(12f))
+            isClickable = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            setOnClickListener { onClick() }
         }
-        content.addView(sheetRow("app info", "\u203a") {
-            dialog.dismiss()
-            openAppInfo(pkg)
-        })
-        content.addView(sheetRow("uninstall", "\u203a") {
-            dialog.dismiss()
-            uninstallApp(pkg)
-        })
+        val title = TextView(this).apply {
+            text = label
+            typeface = palette.typeface(this@MainActivity)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(palette, 17f))
+            includeFontPadding = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val end = TextView(this).apply {
+            text = trailing
+            typeface = palette.typeface(this@MainActivity)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(palette, 15f))
+            includeFontPadding = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        root.addView(title, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(end, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        return AppMenuRow(root, title, end)
+    }
 
-        dialog.setContentView(content)
-        dialog.setCanceledOnTouchOutside(true)
-        val window = dialog.window ?: return
-        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        window.setLayout(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-        window.setGravity(Gravity.BOTTOM)
-        window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        window.setDimAmount(0.45f)
-        dialog.show()
-        window.setLayout(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-        window.insetsController?.hide(WindowInsets.Type.statusBars())
+    /** Accent band and accent text mark the row the arrow keys are on. */
+    private fun renderAppMenu() {
+        if (!appMenuOpen) return
+        appMenuRows.forEachIndexed { index, row ->
+            val selected = index == appMenuIndex
+            row.root.background = if (selected) {
+                GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(3f)
+                    setColor(Palette.withAlpha(palette.accent, 0.14f))
+                }
+            } else {
+                null
+            }
+            row.title.setTextColor(if (selected) palette.accent else palette.fg)
+            row.end.setTextColor(if (selected) palette.accent else palette.muted)
+            row.root.contentDescription = if (selected) "${row.title.text}, selected" else row.title.text.toString()
+        }
+    }
+
+    private fun moveAppMenu(delta: Int) {
+        if (!appMenuOpen) return
+        val next = (appMenuIndex + delta).coerceIn(0, (appMenuActions.size - 1).coerceAtLeast(0))
+        if (next == appMenuIndex) return
+        appMenuIndex = next
+        renderAppMenu()
+    }
+
+    private fun activateAppMenu() {
+        if (!appMenuOpen) return
+        appMenuActions.getOrNull(appMenuIndex)?.invoke()
+    }
+
+    private fun closeAppMenu() {
+        val overlay = appMenuOverlay ?: return
+        (overlay.parent as? ViewGroup)?.removeView(overlay)
+        appMenuOverlay = null
+        appMenuRows = emptyList()
+        appMenuActions = emptyList()
+        appMenuIndex = 0
+        appsPage?.setMenuOpen(false)
     }
 
     /**
@@ -597,6 +682,7 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------- settings ---
 
     private fun showSettings() {
+        closeAppMenu()
         endReorder(commit = true)
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)

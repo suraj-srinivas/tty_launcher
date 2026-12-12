@@ -30,6 +30,8 @@ class AppsPage(
     private val palette: Palette,
     private val onLaunch: (String) -> Unit,
     private val onMenu: () -> Unit,
+    private val onMenuMove: (Int) -> Unit,
+    private val onMenuEnter: () -> Unit,
     private val onSettings: () -> Unit,
     private val onLeft: () -> Unit,
 ) : FrameLayout(context) {
@@ -41,6 +43,7 @@ class AppsPage(
     private val list = ListView(context)
     private val empty = TextView(context)
     private val rightColumn = LinearLayout(context)
+    private lateinit var settingsKey: View
     private val adapter = AppsAdapter()
 
     private var apps: List<AppEntry> = emptyList()
@@ -49,6 +52,7 @@ class AppsPage(
     private var loaded = false
     private var query = ""
     private var selected = 0
+    private var menuOpen = false
     private var suppressSyncUntil = 0L
     private var lastSync = 0L
     private var scrollState = AbsListView.OnScrollListener.SCROLL_STATE_IDLE
@@ -211,7 +215,7 @@ class AppsPage(
 
         rightColumn.apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         }
         val pad = navPad(
             context,
@@ -224,11 +228,11 @@ class AppsPage(
             emphasizeEnter = true,
             onUp = {
                 hideKeyboard()
-                moveSelection(-1)
+                if (menuOpen) onMenuMove(-1) else moveSelection(-1)
             },
             onEnter = {
                 hideKeyboard()
-                enterSelection()
+                if (menuOpen) onMenuEnter() else enterSelection()
             },
             onEnterLongPress = {
                 hideKeyboard()
@@ -236,7 +240,7 @@ class AppsPage(
             },
             onDown = {
                 hideKeyboard()
-                moveSelection(1)
+                if (menuOpen) onMenuMove(1) else moveSelection(1)
             },
             onLeft = {
                 hideKeyboard()
@@ -244,13 +248,12 @@ class AppsPage(
             },
         )
         rightColumn.addView(pad, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-        rightColumn.addView(View(context), LinearLayout.LayoutParams(1, context.dpI(12f)))
-        rightColumn.addView(
-            keycap(context, palette, Glyph.SETTINGS, 62f, 60f, 26f) {
-                hideKeyboard()
-                onSettings()
-            },
-        )
+        rightColumn.addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
+        settingsKey = keycap(context, palette, Glyph.SETTINGS, 62f, 60f, 26f) {
+            hideKeyboard()
+            onSettings()
+        }
+        rightColumn.addView(settingsKey)
         content.addView(rightColumn, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
 
         column.addView(content, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
@@ -286,8 +289,15 @@ class AppsPage(
         adapter.notifyDataSetChanged()
     }
 
+    /** While the enter long-press menu is open the pad navigates its rows. */
+    fun setMenuOpen(open: Boolean) {
+        menuOpen = open
+    }
+
     fun setPadLift(liftPx: Float) {
-        rightColumn.translationY = -liftPx
+        // The pad now sits under the search box and is never covered by the
+        // keyboard; only the bottom settings key needs to clear the IME.
+        if (::settingsKey.isInitialized) settingsKey.translationY = -liftPx
     }
 
     /**
