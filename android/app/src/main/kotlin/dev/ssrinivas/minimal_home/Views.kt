@@ -700,18 +700,19 @@ fun keycap(
  * Both screens use 62x60 keys; home puts a right key 20 dp below down, apps
  * puts a left key and then the settings key below that.
  */
-fun navPad(
+fun stackedPad(
     context: Context,
     palette: Palette,
-    keyWidthDp: Float = 74f,
-    keyHeightDp: Float = 56f,
-    iconSizeDp: Float = 24f,
+    keyWidthDp: Float = 62f,
+    keyHeightDp: Float = 60f,
+    iconSizeDp: Float = 26f,
     gapDp: Float = 12f,
-    bottomPadDp: Float = 0f,
-    emphasizeEnter: Boolean = false,
+    unitGapDp: Float = 36f,
+    emphasizeEnter: Boolean = true,
     onUp: () -> Unit,
-    onEnter: () -> Unit,
     onDown: () -> Unit,
+    onEnter: () -> Unit,
+    onMenu: () -> Unit,
 ): LinearLayout {
     val pad = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -724,6 +725,11 @@ fun navPad(
     )
     pad.addView(spacer(context, gapDp))
     pad.addView(
+        keycap(context, palette, Glyph.DOWN, keyWidthDp, keyHeightDp, iconSizeDp, repeat = true, action = onDown),
+    )
+    // Wider gutter between the navigation pair and the action pair.
+    pad.addView(spacer(context, unitGapDp))
+    pad.addView(
         keycap(
             context, palette, Glyph.ENTER, keyWidthDp, keyHeightDp, iconSizeDp,
             emphasized = emphasizeEnter, actOnRelease = true, action = onEnter,
@@ -731,9 +737,11 @@ fun navPad(
     )
     pad.addView(spacer(context, gapDp))
     pad.addView(
-        keycap(context, palette, Glyph.DOWN, keyWidthDp, keyHeightDp, iconSizeDp, repeat = true, action = onDown),
+        keycap(
+            context, palette, Glyph.INFO, keyWidthDp, keyHeightDp, iconSizeDp,
+            actOnRelease = true, description = "app options", action = onMenu,
+        ),
     )
-    if (bottomPadDp > 0f) pad.addView(spacer(context, bottomPadDp))
     return pad
 }
 

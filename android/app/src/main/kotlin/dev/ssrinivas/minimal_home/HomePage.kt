@@ -126,25 +126,15 @@ class HomePage(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         }
-        // Two stacked units: up/down, then a wider gap, then enter/info. The
-        // gutter is twice the key gap so the pairs are harder to hit by mistake.
-        val up = keycap(context, palette, Glyph.UP, 62f, 60f, 26f, repeat = true, action = onUp)
-        val down = keycap(context, palette, Glyph.DOWN, 62f, 60f, 26f, repeat = true, action = onDown)
-        val enter = keycap(
-            context, palette, Glyph.ENTER, 62f, 60f, 26f,
-            emphasized = true, actOnRelease = true, action = onEnter,
+        val pad = stackedPad(
+            context,
+            palette,
+            onUp = onUp,
+            onDown = onDown,
+            onEnter = onEnter,
+            onMenu = onMenu,
         )
-        val infoKey = keycap(
-            context, palette, Glyph.INFO, 62f, 60f, 26f,
-            actOnRelease = true, description = "app options", action = onMenu,
-        )
-        rightColumn.addView(up)
-        rightColumn.addView(View(context), LinearLayout.LayoutParams(1, context.dpI(12f)))
-        rightColumn.addView(down)
-        rightColumn.addView(View(context), LinearLayout.LayoutParams(1, context.dpI(24f)))
-        rightColumn.addView(enter)
-        rightColumn.addView(View(context), LinearLayout.LayoutParams(1, context.dpI(12f)))
-        rightColumn.addView(infoKey)
+        rightColumn.addView(pad)
         middle.addView(rightColumn, LinearLayout.LayoutParams(context.dpI(62f), LayoutParams.WRAP_CONTENT))
         middleWrap.addView(
             middle,

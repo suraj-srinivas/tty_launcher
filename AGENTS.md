@@ -185,9 +185,9 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   the card. `[A]` headers are 11 sp; rows 16 sp at 1.6 line height. Selected row is accent
   `> app`, idle rows a leading space. The search field is the **only** blinking
   cursor (an accent block caret). Rows are not tappable; the pad moves the cursor
-  and `enter` launches. The info key above the config key opens the app-options
-  menu for the selected row (and drops the keyboard first). `up`/`down` repeat as
-  above. Touch scrolling is allowed;
+  and `enter` launches. The info key opens the app-options menu for the selected
+  row (and drops the keyboard first). `up`/`down` repeat as above. Touch
+  scrolling is allowed;
   the cursor snaps to the row nearest the card centre.
 - Pad has `up`, `enter`, `down`, then a 62×60 info key (circled `i`), one gap below
   `down`, immediately under the search box; the real 62×60 settings key (sliders,

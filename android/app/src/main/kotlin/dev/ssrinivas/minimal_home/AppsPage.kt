@@ -42,7 +42,7 @@ class AppsPage(
     private val list = ListView(context)
     private val empty = TextView(context)
     private val rightColumn = LinearLayout(context)
-    private lateinit var bottomKeys: LinearLayout
+    private lateinit var settingsKey: View
     private val adapter = AppsAdapter()
 
     private var apps: List<AppEntry> = emptyList()
@@ -216,47 +216,33 @@ class AppsPage(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         }
-        val pad = navPad(
+        val pad = stackedPad(
             context,
             palette,
-            keyWidthDp = 62f,
-            keyHeightDp = 60f,
-            iconSizeDp = 26f,
-            gapDp = 12f,
-            emphasizeEnter = true,
             onUp = {
                 hideKeyboard()
                 if (menuOpen) onMenuMove(-1) else moveSelection(-1)
-            },
-            onEnter = {
-                hideKeyboard()
-                if (menuOpen) onMenuEnter() else enterSelection()
             },
             onDown = {
                 hideKeyboard()
                 if (menuOpen) onMenuMove(1) else moveSelection(1)
             },
+            onEnter = {
+                hideKeyboard()
+                if (menuOpen) onMenuEnter() else enterSelection()
+            },
+            onMenu = {
+                hideKeyboard()
+                onMenu()
+            },
         )
-        rightColumn.addView(pad, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        rightColumn.addView(pad)
         rightColumn.addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
-
-        // The info key sits just above the config key at the bottom.
-        bottomKeys = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val infoKey = keycap(
-            context, palette, Glyph.INFO, 62f, 60f, 26f,
-            actOnRelease = true, description = "app options",
-        ) {
-            hideKeyboard()
-            onMenu()
-        }
-        bottomKeys.addView(infoKey)
-        bottomKeys.addView(View(context), LinearLayout.LayoutParams(1, context.dpI(6f)))
-        val settingsKey = keycap(context, palette, Glyph.SETTINGS, 62f, 60f, 26f) {
+        settingsKey = keycap(context, palette, Glyph.SETTINGS, 62f, 60f, 26f) {
             hideKeyboard()
             onSettings()
         }
-        bottomKeys.addView(settingsKey)
-        rightColumn.addView(bottomKeys)
+        rightColumn.addView(settingsKey)
         content.addView(rightColumn, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
 
         column.addView(content, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
@@ -300,7 +286,7 @@ class AppsPage(
     fun setPadLift(liftPx: Float) {
         // The arrows sit under the search box and are never covered by the
         // keyboard; only the info/settings pair needs to clear the IME.
-        if (::bottomKeys.isInitialized) bottomKeys.translationY = -liftPx
+        if (::settingsKey.isInitialized) settingsKey.translationY = -liftPx
     }
 
     /**
