@@ -151,13 +151,14 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   accent, idle rows are `  label` in fg, with no row fill. `up`/`down` move the
   `>` cursor, `enter` activates, Back closes. There is no scrim; rows are also
   tappable. The info key toggles the strip, so pressing it again dismisses it
-  without choosing anything; a 10 sp, 40% muted `press ⓘ button again to
-  close` line floats above the strip. It carries `reorder` on home, plus `uninstall` and
+  without choosing anything. A slim inverted title bar (fg fill, bg text, 10 sp,
+  top corners rounded) is attached above the strip and reads
+  `press ⓘ button again to close`. It carries `reorder` on home, plus `uninstall` and
   `app info`.
   `reorder` closes the strip and puts the favourites card in move mode: the
-  cursor becomes `↕`, a 10 sp hint `(use arrows to move, enter to confirm)`
-  floats above the card's top edge in 40% muted (outside the panel, following
-  the centred card), `up`/`down` (including auto-repeat) move the selected app
+  cursor becomes `↕`, and a slim inverted title bar attached to the card's top
+  edge reads `use arrows to move, enter to confirm` (10 sp, bg text on fg,
+  top corners rounded). `up`/`down` (including auto-repeat) move the selected app
   through the list, `enter` confirms, and Back — or leaving the page — cancels
   and restores the old order. Haptics: selection click per initial step, light
   impact for enter/actions; there is no enter long-press.

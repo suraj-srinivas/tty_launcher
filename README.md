@@ -61,10 +61,10 @@ stock system launcher.
   short in-window strip in the terminal-card style — `>` on the selected row in
   bold accent, no row fill — with uninstall and app info, plus reorder on the
   home screen; the arrows move the cursor, `enter` activates, and Back — or the
-  info key again — dismisses it; a faint `press ⓘ button again to close`
-  line sits above the strip. Reorder turns
-  the arrows into a move cursor (↕) and floats a faint
-  `(use arrows to move, enter to confirm)` line above the card until `enter`
+  info key again — dismisses it. A slim inverted title bar attached above the
+  strip reads `press ⓘ button again to close`. Reorder turns
+  the arrows into a move cursor (↕) and attaches a slim inverted title bar
+  (`use arrows to move, enter to confirm`) to the card's top edge until `enter`
   confirms or Back cancels. The terminal card is a recessed panel with rounded
   10 dp corners, a 2 dp inset bevel and a thin outline.
 - **Screen 2** — a boxed 64 dp inline search above the alphabetical app list, in

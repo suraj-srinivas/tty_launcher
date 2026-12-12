@@ -1,6 +1,7 @@
 package dev.ssrinivas.minimal_home
 
 import android.content.Context
+import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
@@ -34,13 +35,20 @@ class HomePage(
     private val date = TextView(context)
     private val battery = BatteryMeterView(context, palette)
     val card = HomeCardView(context, palette)
-    private val reorderHint = TextView(context).apply {
-        text = "(use arrows to move, enter to confirm)"
+    private val reorderTitle = TextView(context).apply {
+        text = "use arrows to move, enter to confirm"
         typeface = palette.typeface(context)
         setTextSize(TypedValue.COMPLEX_UNIT_PX, context.textPx(palette, 10f))
-        setTextColor(Palette.withAlpha(palette.muted, 0.40f))
+        setTextColor(palette.bg)
         includeFontPadding = false
+        gravity = Gravity.CENTER_VERTICAL
         setPadding(context.dpI(18f), 0, 0, 0)
+        val r = context.dp(10f)
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            setColor(palette.fg)
+        }
         visibility = View.GONE
     }
 
@@ -115,9 +123,20 @@ class HomePage(
         val middle = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+            clipToPadding = false
         }
-        val cardLp = LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
-        middle.addView(card, cardLp)
+        val cardArea = FrameLayout(context).apply {
+            clipChildren = false
+            clipToPadding = false
+        }
+        cardArea.addView(card, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        cardArea.addView(
+            reorderTitle,
+            FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, context.dpI(22f), Gravity.TOP),
+        )
+        reorderTitle.translationY = -context.dp(22f)
+        middle.addView(cardArea, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         val gap = View(context)
         middle.addView(gap, LinearLayout.LayoutParams(context.dpI(12f), 1))
         val rightColumn = LinearLayout(context).apply {
@@ -149,11 +168,6 @@ class HomePage(
             middle,
             FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
         )
-        // A faint caption floating just above the card's top edge.
-        middleWrap.addView(
-            reorderHint,
-            FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START),
-        )
         // Keep the card's top where the old 284 dp card sat, and let it run
         // down to 12 dp above the bottom keys.
         var appliedTop = -1
@@ -163,8 +177,6 @@ class HomePage(
                 appliedTop = top
                 middle.setPadding(0, top, 0, context.dpI(12f))
             }
-            reorderHint.translationY =
-                (middle.paddingTop - reorderHint.height - context.dp(6f)).toFloat()
         }
         column.addView(
             middleWrap,
@@ -242,7 +254,7 @@ class HomePage(
     /** Enter long-press reorder mode: arrows move the app, enter confirms. */
     fun setReorderMode(on: Boolean) {
         card.setReorderMode(on)
-        reorderHint.visibility = if (on) View.VISIBLE else View.GONE
+        reorderTitle.visibility = if (on) View.VISIBLE else View.GONE
     }
 
     /** Package under the cursor, for the enter long-press menu. */

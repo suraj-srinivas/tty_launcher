@@ -22,7 +22,8 @@
   fill, and the same 16 sp / 1.6 line spacing as the card. On home the info key
   sits above the camera and offers reorder, uninstall and app info; on apps it
   sits above the settings key and offers uninstall and app info. The info key
-  toggles the strip, Back also closes it, and a faint close hint sits above it.
+  toggles the strip, Back also closes it, and a slim inverted title bar attached
+  above it reads `press ⓘ button again to close`.
   The pad is up/enter/down; horizontal swipes switch pages. On the apps screen
   the arrows sit under the search box and the settings key is bottom-right. On
   home the pad's `up` key aligns with the card's top edge and the info key sits

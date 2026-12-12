@@ -511,16 +511,23 @@ class MainActivity : Activity() {
             rows += row
             rowsBox.addView(row.root, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
-        val hint = TextView(this).apply {
+        val title = TextView(this).apply {
             text = "press ⓘ button again to close"
             typeface = palette.typeface(this@MainActivity)
             setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(palette, 10f))
-            setTextColor(Palette.withAlpha(palette.muted, 0.40f))
+            setTextColor(palette.bg)
             includeFontPadding = false
-            setPadding(dpI(20f), 0, 0, dpI(6f))
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dpI(20f), 0, 0, 0)
+            val r = dp(10f)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                setColor(palette.fg)
+            }
         }
         val stack = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        stack.addView(hint, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        stack.addView(title, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dpI(22f)))
         stack.addView(panel, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
         val overlay = FrameLayout(this)
