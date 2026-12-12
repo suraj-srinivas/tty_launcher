@@ -111,12 +111,13 @@ class HomePage(
         val middleWrap = FrameLayout(context).apply {
             clipChildren = false
             clipToPadding = false
+            setPadding(0, context.dpI(28f), 0, context.dpI(12f))
         }
         val middle = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val cardLp = LinearLayout.LayoutParams(0, context.dpI(284f), 1f)
+        val cardLp = LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
         middle.addView(card, cardLp)
         val gap = View(context)
         middle.addView(gap, LinearLayout.LayoutParams(context.dpI(12f), 1))
@@ -136,7 +137,7 @@ class HomePage(
         middle.addView(pad, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         middleWrap.addView(
             middle,
-            FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER),
+            FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
         )
         // A faint caption floating just above the card's top edge. Its
         // position follows the centred card, so it works at any page height.
@@ -145,20 +146,23 @@ class HomePage(
             FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START),
         )
         middleWrap.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            val cardTop = middle.top + card.top
-            reorderHint.translationY = (cardTop - reorderHint.height - context.dp(6f)).toFloat()
+            // The hint's layout top already includes the wrapper padding, so
+            // offset from its own top to float it above the card.
+            val above = middle.top + card.top - reorderHint.top
+            reorderHint.translationY = (above - reorderHint.height - context.dp(6f)).toFloat()
         }
         column.addView(
             middleWrap,
             LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f),
         )
 
-        // Bottom: phone and camera keycaps, 150x60.
-        val bottom = FrameLayout(context)
-        val phone = keycap(context, palette, Glyph.PHONE, 150f, 60f, 24f, action = onPhone)
-        bottom.addView(phone, LayoutParams(context.dpI(150f), context.dpI(60f), Gravity.START or Gravity.CENTER_VERTICAL))
-        val camera = keycap(context, palette, Glyph.CAMERA, 150f, 60f, 24f, action = onCamera)
-        bottom.addView(camera, LayoutParams(context.dpI(150f), context.dpI(60f), Gravity.END or Gravity.CENTER_VERTICAL))
+        // Bottom: phone and camera split the full width, 12 dp apart.
+        val bottom = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        val phone = keycap(context, palette, Glyph.PHONE, 158f, 60f, 24f, action = onPhone)
+        bottom.addView(phone, LinearLayout.LayoutParams(0, context.dpI(60f), 1f))
+        bottom.addView(View(context), LinearLayout.LayoutParams(context.dpI(12f), 1))
+        val camera = keycap(context, palette, Glyph.CAMERA, 158f, 60f, 24f, action = onCamera)
+        bottom.addView(camera, LinearLayout.LayoutParams(0, context.dpI(60f), 1f))
         column.addView(bottom, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, context.dpI(60f)))
 
         column.addView(View(context), LinearLayout.LayoutParams(1, context.dpI(16f)))

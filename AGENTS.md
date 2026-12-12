@@ -130,10 +130,11 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   `ACTION_BATTERY_CHANGED` broadcast.
 - Favourites live in a **recessed terminal panel**: `surface` face, 10 dp
   rounded corners, a 2 dp dark top/left bevel, a 2 dp light bottom/right lip,
-  and a 1 dp `line` outline; 18 dp horizontal padding, 14 dp top / 12 dp bottom. Its
-  height is **exactly the four-key pad height** (284 dp), showing 10 rows at
-  default type. Extra favourites are revealed by the pad; touch scrolling inside
-  the card is disabled. Rows are 16 sp at 1.6 line height; every label is lower
+  and a 1 dp `line` outline; 18 dp horizontal padding, 14 dp top / 12 dp bottom.
+  The card **fills the middle area**, from 28 dp below the header to 12 dp above
+  the phone/camera row, so the number of visible rows follows the screen height.
+  Extra favourites are revealed by the pad; touch scrolling inside the card is
+  disabled. Rows are 16 sp at 1.6 line height; every label is lower
   case. Selected row is `> app` in accent bold; idle rows have a leading space.
   Rows are **not tappable**.
 - Card + pad group is vertically centred between the battery header and the
@@ -158,8 +159,9 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   through the list, `enter` confirms, and Back — or leaving the page — cancels
   and restores the old order. Haptics: selection click per initial step, light
   impact for enter/actions; there is no enter long-press.
-- Bottom: icon keycaps **phone** and **camera** (150×60 dp). Missing
-  dialer/camera falls back to opening the apps page.
+- Bottom: **phone** and **camera** split the full width (12 dp gap, 60 dp tall,
+  each half ~158 dp on a 360 dp canvas). Missing dialer/camera falls back to
+  opening the apps page.
 - Hold still anywhere (except keys) and release to open settings. Swipes never
   open settings; the stationary-hold detector waits for ACTION_UP.
 
@@ -289,16 +291,17 @@ amber, DOS and Ubuntu are deliberately muted; Solarized and Paper are the calm
 reference palettes and should not be altered casually.
 
 Typography: clock 56 sp bold; date/battery 14 sp; app rows 16 sp at 1.6 line
-height on both screens; headers 11 sp; 16 dp side padding on both screens. Home
-card is 284 dp tall with 14 top / 12 bottom padding; at default type that is 10
-rows. Apps card fills above the settings key. Type scales by `style.scale`
+height on both screens; headers 11 sp; 16 dp side padding on both screens. The
+home card fills the area between the header and the bottom keys (14 top / 12
+bottom internal padding). Apps card fills above the settings key. Type scales by `style.scale`
 (all active presets 1.0); system font scale is clamped to 1.25.
 
 Icons: **Lucide** (ISC) PNG masks rasterised at 96 px and tinted through a
 `PorterDuffColorFilter(SRC_IN)`. Size: 26 dp on every key and action key.
 Do not hand-draw new glyphs; add an asset from the same set.
 
-Keycaps: 62×60 everywhere except the 150×60 phone/camera keys. They are
+Keycaps: 62×60 everywhere except the full-width phone/camera halves (12 dp gap,
+60 dp tall). They are
 **fill-only** (no outline, no outer shadow) with a subtle 8-bit bevel: 8 dp
 rounded corners, 6 dp rounded top face, 2 dp top/left highlight, 2 dp
 bottom/right shade. Enter is a **solid accent key with a page-coloured glyph**

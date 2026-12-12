@@ -46,9 +46,9 @@ stock system launcher.
 
 - **Screen 1** — a large 24 h clock (hh:mm), date, and battery bar with
   percentage (a lightning bolt appears while charging). Below it, a recessed
-  terminal panel with the favourites. It is the same height as the four-key pad,
-  showing 10 apps at default type; extra favourites are revealed by the pad
-  (touch scrolling is disabled inside the card). Nothing in the list is
+  terminal panel with the favourites. It extends from below the header down to
+  the phone/camera keys; extra favourites are revealed by the pad (touch
+  scrolling is disabled inside the card). Nothing in the list is
   tappable: the pad moves an accent `>` cursor, and `enter` launches.
   `up`/`down` auto-repeat while held. The card and pad group is vertically
   centred between the battery header and the phone/camera row; the pad is
@@ -210,8 +210,8 @@ favourites. Settings never leave the device.
 - Search covers app labels only.
 - A launcher cannot restyle One UI's keyguard; the generated wallpaper only
   paints the background behind Samsung's clock.
-- The home card is exactly the four-key pad height (10 rows at default type).
-  Further favourites are revealed by the pad; touch scrolling inside the card is
+- The home card fills the space between the header and the bottom keys; further
+  favourites are revealed by the pad, and touch scrolling inside the card is
   disabled.
 - Both pages stay mounted (`INVISIBLE`, not `GONE`) while the other is showing,
   so a return is instant. The clock timer updates only while screen 1 is
