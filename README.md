@@ -55,8 +55,8 @@ stock system launcher.
   centred against the card. The home page arrow is a `right` key 20 dp below
   `down`. Keycaps use a subtle 8-bit bevel: 8 dp rounded corners, a 2 dp
   top/left highlight and bottom/right shade, and a flat inset top face. There is
-  no button outline or outer shadow; `enter` uses a stronger accent top face
-  (inverted ink on paper). The terminal card is a recessed panel with rounded
+  no button outline or outer shadow; `enter` is a solid accent key with a
+  page-coloured glyph (ink on paper). The terminal card is a recessed panel with rounded
   10 dp corners, a 2 dp inset bevel and a thin outline.
 - **Screen 2** — a boxed inline search above the alphabetical app list, in the
   same recessed terminal card as screen 1 and with the same 16 dp side margins.

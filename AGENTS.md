@@ -275,11 +275,12 @@ Do not hand-draw new glyphs; add an asset from the same set.
 Keycaps: 62×60 everywhere except the 150×60 phone/camera keys. They are
 **fill-only** (no outline, no outer shadow) with a subtle 8-bit bevel: 8 dp
 rounded corners, 6 dp rounded top face, 2 dp top/left highlight, 2 dp
-bottom/right shade, and a stronger accent top face for enter. The top face drops
-1 dp while pressed. Paper uses a much softer bevel (10% base, 4.5% face, 42%
-white hairline) because a bright highlight reads as glossy plastic on cream; its
-enter key is **inverted** — solid ink face with a cream glyph — since paper's
-accent is the ink itself and an accent wash is invisible. The recessed terminal panel uses a 10 dp rounded outer edge, an
+bottom/right shade. Enter is a **solid accent key with a page-coloured glyph**
+in every preset, pulled 12% toward the page so it stays pleasant; the 2 dp rim
+keeps it reading as a keycap. The top face drops 1 dp while pressed. Paper uses
+a much softer bevel (10% base, 4.5% face, 42% white hairline) because a bright
+highlight reads as glossy plastic on cream, and its enter inverts to a solid ink
+face with a cream glyph — paper's accent is the ink itself. The recessed terminal panel uses a 10 dp rounded outer edge, an
 8 dp rounded face, a 2 dp inset bevel and a 1 dp outline. Page keys sit 20 dp
 below `down`. Enter/page keys fire on release; up/down fire on press and repeat.
 Every key consumes touch so the page long-press cannot fire mid-press.

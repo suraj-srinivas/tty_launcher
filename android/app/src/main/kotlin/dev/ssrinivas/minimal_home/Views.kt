@@ -213,7 +213,7 @@ class KeycapView(
         val h = height.toFloat()
         rect.set(0f, 0f, w, h)
 
-        val inverted = boxed && palette.light && emphasized
+        val inverted = boxed && emphasized
         if (boxed) {
             val color = if (emphasized) palette.accent else palette.fg
             val bevel = context.dp(2f)
@@ -223,7 +223,7 @@ class KeycapView(
             val face: Int
             val highlight: Int
             val shade: Int
-            if (inverted) {
+            if (emphasized && palette.light) {
                 // On paper the accent is the ink, so tinting the enter face
                 // leaves it indistinguishable from the other keys. Invert it
                 // instead: a solid ink key with a cream glyph.
@@ -231,6 +231,15 @@ class KeycapView(
                 face = palette.fg
                 highlight = Palette.blend(palette.fg, Palette.withAlpha(Color.WHITE, 0.30f))
                 shade = Palette.blend(palette.fg, Palette.withAlpha(Color.BLACK, 0.35f))
+            } else if (emphasized) {
+                // A solid accent key with a page-coloured glyph: the same
+                // inverted treatment paper gets, so enter is unmistakable in
+                // every preset. The 2 dp rim keeps it reading as a keycap
+                // rather than a flat block of colour.
+                base = Palette.blend(color, Palette.withAlpha(Color.BLACK, 0.25f))
+                face = Palette.blend(color, Palette.withAlpha(palette.bg, 0.12f))
+                highlight = Palette.blend(color, Palette.withAlpha(Color.WHITE, 0.20f))
+                shade = Palette.blend(color, Palette.withAlpha(Color.BLACK, 0.35f))
             } else if (palette.light) {
                 // Paper sits close to white, so a bright 55% highlight made the
                 // keys look like glossy plastic. Keep the bevel to a hairline.
@@ -240,10 +249,7 @@ class KeycapView(
                 shade = Palette.blend(palette.bg, Palette.withAlpha(color, 0.16f))
             } else {
                 base = Palette.blend(palette.bg, Palette.withAlpha(color, 0.08f))
-                face = Palette.blend(
-                    palette.bg,
-                    Palette.withAlpha(color, if (emphasized) 0.26f else 0.16f),
-                )
+                face = Palette.blend(palette.bg, Palette.withAlpha(color, 0.16f))
                 highlight = Palette.blend(palette.bg, Palette.withAlpha(color, 0.24f))
                 shade = Palette.blend(base, Palette.withAlpha(Color.BLACK, 0.28f))
             }

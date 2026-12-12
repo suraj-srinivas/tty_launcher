@@ -14,9 +14,9 @@
   keeps the terminal card darker than the page.
 - Keycaps use a subtle 8-bit bevel with rounded corners; the terminal card is
   recessed with a matching inset bevel. Buttons have no outlines or outer
-  shadows, and the apps-screen keys match the home keys at 62×60 dp. Enter is
-  stronger in every preset and inverts to an ink key on paper. All labels are
-  lower case.
+  shadows, and the apps-screen keys match the home keys at 62×60 dp. Enter is a
+  solid accent key with a page-coloured glyph in every preset (ink on paper).
+  All labels are lower case.
 - Optional generated lock-screen wallpaper.
 - Favourites editor, settings sheet and system Home-app shortcut.
 - No internet permission, ads, analytics or accounts.
