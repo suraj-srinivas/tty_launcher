@@ -511,9 +511,21 @@ class MainActivity : Activity() {
             rows += row
             rowsBox.addView(row.root, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
+        val hint = TextView(this).apply {
+            text = "press 'i' button again to close"
+            typeface = palette.typeface(this@MainActivity)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(palette, 10f))
+            setTextColor(Palette.withAlpha(palette.muted, 0.40f))
+            includeFontPadding = false
+            setPadding(dpI(20f), 0, 0, dpI(6f))
+        }
+        val stack = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        stack.addView(hint, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        stack.addView(panel, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+
         val overlay = FrameLayout(this)
         overlay.addView(
-            panel,
+            stack,
             FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
                 leftMargin = dpI(16f)
                 rightMargin = dpI(16f)
