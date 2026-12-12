@@ -60,7 +60,7 @@ stock system launcher.
   short in-window strip in the terminal-card style — `>` on the selected row in
   bold accent, no row fill — with uninstall and app info, plus reorder on the
   home screen; the arrows move the cursor, `enter` activates, and Back — or the
-  info key again — dismisses it; a faint `press 'i' button again to close`
+  info key again — dismisses it; a faint `press ⓘ button again to close`
   line sits above the strip. Reorder turns
   the arrows into a move cursor (↕) and floats a faint
   `(use arrows to move, enter to confirm)` line above the card until `enter`

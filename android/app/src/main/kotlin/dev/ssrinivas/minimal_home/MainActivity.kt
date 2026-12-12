@@ -512,7 +512,7 @@ class MainActivity : Activity() {
             rowsBox.addView(row.root, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
         val hint = TextView(this).apply {
-            text = "press 'i' button again to close"
+            text = "press ⓘ button again to close"
             typeface = palette.typeface(this@MainActivity)
             setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx(palette, 10f))
             setTextColor(Palette.withAlpha(palette.muted, 0.40f))
