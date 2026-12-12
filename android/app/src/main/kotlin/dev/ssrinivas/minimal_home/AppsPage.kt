@@ -42,7 +42,7 @@ class AppsPage(
     private val list = ListView(context)
     private val empty = TextView(context)
     private val rightColumn = LinearLayout(context)
-    private lateinit var settingsKey: View
+    private lateinit var bottomKeys: LinearLayout
     private val adapter = AppsAdapter()
 
     private var apps: List<AppEntry> = emptyList()
@@ -236,18 +236,27 @@ class AppsPage(
                 hideKeyboard()
                 if (menuOpen) onMenuMove(1) else moveSelection(1)
             },
-            onMenu = {
-                hideKeyboard()
-                onMenu()
-            },
         )
         rightColumn.addView(pad, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         rightColumn.addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
-        settingsKey = keycap(context, palette, Glyph.SETTINGS, 62f, 60f, 26f) {
+
+        // The info key sits just above the config key at the bottom.
+        bottomKeys = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val infoKey = keycap(
+            context, palette, Glyph.INFO, 62f, 60f, 26f,
+            actOnRelease = true, description = "app options",
+        ) {
+            hideKeyboard()
+            onMenu()
+        }
+        bottomKeys.addView(infoKey)
+        bottomKeys.addView(View(context), LinearLayout.LayoutParams(1, context.dpI(12f)))
+        val settingsKey = keycap(context, palette, Glyph.SETTINGS, 62f, 60f, 26f) {
             hideKeyboard()
             onSettings()
         }
-        rightColumn.addView(settingsKey)
+        bottomKeys.addView(settingsKey)
+        rightColumn.addView(bottomKeys)
         content.addView(rightColumn, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
 
         column.addView(content, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
@@ -289,9 +298,9 @@ class AppsPage(
     }
 
     fun setPadLift(liftPx: Float) {
-        // The pad now sits under the search box and is never covered by the
-        // keyboard; only the bottom settings key needs to clear the IME.
-        if (::settingsKey.isInitialized) settingsKey.translationY = -liftPx
+        // The arrows sit under the search box and are never covered by the
+        // keyboard; only the info/settings pair needs to clear the IME.
+        if (::bottomKeys.isInitialized) bottomKeys.translationY = -liftPx
     }
 
     /**

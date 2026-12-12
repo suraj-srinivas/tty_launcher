@@ -17,18 +17,14 @@
   shadows, and the apps-screen keys match the home keys at 62×60 dp. Enter is a
   solid accent key with a page-coloured glyph in every preset (ink on paper).
   All labels are lower case. The apps search box is 64 dp with 17 sp text in
-  every preset. Long-pressing `enter` opens an in-window menu navigated with the
-  arrow keys: a one-tap uninstall (the system still asks to confirm) and app
-  info, plus `reorder` on the home screen, which moves the selected favourite
-  with the arrows and confirms on `enter`, with a faint instruction line
-  floating above the card. The menu is a short, headerless terminal-style strip:
-  `>` on the selected row in bold accent, no row fill, and the same 16 sp / 1.6
-  line spacing as the card. All four pad keys share one 12 dp gap on both
-  screens; the fourth is a circled-`i` info key that toggles the app menu (Back also
-  closes it), with a faint close hint above the menu, and the
-  enter long-press is gone. On the apps screen the pad sits under the search
-  box and the launcher-settings key is bottom-right. Horizontal swipes switch
-  pages.
+  every preset. The app menu is a short, headerless terminal-style strip opened
+  by the circled-`i` info key: `>` on the selected row in bold accent, no row
+  fill, and the same 16 sp / 1.6 line spacing as the card. On home the info key
+  sits above the camera and offers reorder, uninstall and app info; on apps it
+  sits above the settings key and offers uninstall and app info. The info key
+  toggles the strip, Back also closes it, and a faint close hint sits above it.
+  The pad is up/enter/down; horizontal swipes switch pages. On the apps screen
+  the arrows sit under the search box and the settings key is bottom-right.
 - Optional generated lock-screen wallpaper.
 - Favourites editor, settings sheet and system Home-app shortcut.
 - No internet permission, ads, analytics or accounts.

@@ -111,7 +111,6 @@ class HomePage(
         val middleWrap = FrameLayout(context).apply {
             clipChildren = false
             clipToPadding = false
-            setPadding(0, context.dpI(28f), 0, context.dpI(12f))
         }
         val middle = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -121,6 +120,7 @@ class HomePage(
         middle.addView(card, cardLp)
         val gap = View(context)
         middle.addView(gap, LinearLayout.LayoutParams(context.dpI(12f), 1))
+        val rightColumn = FrameLayout(context)
         val pad = navPad(
             context,
             palette,
@@ -132,24 +132,50 @@ class HomePage(
             onUp = onUp,
             onEnter = onEnter,
             onDown = onDown,
-            onMenu = onMenu,
         )
-        middle.addView(pad, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        rightColumn.addView(
+            pad,
+            FrameLayout.LayoutParams(
+                LayoutParams.WRAP_CONTENT,
+                LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER_VERTICAL or Gravity.CENTER_HORIZONTAL,
+            ),
+        )
+        // The info key sits at the bottom of the column, 12 dp above the camera
+        // because the middle reserves that gap below the card.
+        val infoKey = keycap(
+            context, palette, Glyph.INFO, 62f, 60f, 26f,
+            actOnRelease = true, description = "app options", action = onMenu,
+        )
+        rightColumn.addView(
+            infoKey,
+            FrameLayout.LayoutParams(
+                context.dpI(62f),
+                context.dpI(60f),
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+            ),
+        )
+        middle.addView(rightColumn, LinearLayout.LayoutParams(context.dpI(62f), LayoutParams.MATCH_PARENT))
         middleWrap.addView(
             middle,
             FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
         )
-        // A faint caption floating just above the card's top edge. Its
-        // position follows the centred card, so it works at any page height.
+        // A faint caption floating just above the card's top edge.
         middleWrap.addView(
             reorderHint,
             FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START),
         )
-        middleWrap.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            // The hint's layout top already includes the wrapper padding, so
-            // offset from its own top to float it above the card.
-            val above = middle.top + card.top - reorderHint.top
-            reorderHint.translationY = (above - reorderHint.height - context.dp(6f)).toFloat()
+        // Keep the card's top where the old 284 dp card sat, and let it run
+        // down to 12 dp above the bottom keys.
+        var appliedTop = -1
+        middleWrap.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            val top = (((v.height - context.dp(284f)) / 2f).toInt()).coerceAtLeast(0)
+            if (top != appliedTop) {
+                appliedTop = top
+                middle.setPadding(0, top, 0, context.dpI(12f))
+            }
+            reorderHint.translationY =
+                (middle.paddingTop - reorderHint.height - context.dp(6f)).toFloat()
         }
         column.addView(
             middleWrap,

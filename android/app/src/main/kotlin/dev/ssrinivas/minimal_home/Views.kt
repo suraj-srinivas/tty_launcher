@@ -697,7 +697,6 @@ fun navPad(
     onUp: () -> Unit,
     onEnter: () -> Unit,
     onDown: () -> Unit,
-    onMenu: (() -> Unit)? = null,
 ): LinearLayout {
     val pad = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -719,15 +718,6 @@ fun navPad(
     pad.addView(
         keycap(context, palette, Glyph.DOWN, keyWidthDp, keyHeightDp, iconSizeDp, repeat = true, action = onDown),
     )
-    if (onMenu != null) {
-        pad.addView(spacer(context, gapDp))
-        pad.addView(
-            keycap(
-                context, palette, Glyph.INFO, keyWidthDp, keyHeightDp, iconSizeDp,
-                boxed = true, actOnRelease = true, description = "app options", action = onMenu,
-            ),
-        )
-    }
     if (bottomPadDp > 0f) pad.addView(spacer(context, bottomPadDp))
     return pad
 }

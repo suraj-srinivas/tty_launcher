@@ -52,9 +52,10 @@ stock system launcher.
   tappable: the pad moves an accent `>` cursor, and `enter` launches.
   `up`/`down` auto-repeat while held. The card and pad group is vertically
   centred between the battery header and the phone/camera row; the pad is
-  centred against the card. The fourth pad key is an info key (a small circled `i`)
-  that opens the app menu; all four keys share one gap. Keycaps use a subtle 8-bit bevel:
-  8 dp rounded corners, a 2 dp top/left highlight and bottom/right shade, and a
+  centred against the card. A separate info key (a small circled `i`) at the
+  bottom of the right column, above the camera, opens the app menu. Keycaps use
+  a subtle 8-bit bevel: 8 dp rounded corners, a 2 dp top/left highlight and
+  bottom/right shade, and a
   flat inset top face. There is no button outline or outer shadow; `enter` is a
   solid accent key with a page-coloured glyph (ink on paper). The app menu is a
   short in-window strip in the terminal-card style — `>` on the selected row in
@@ -69,9 +70,9 @@ stock system launcher.
 - **Screen 2** — a boxed 64 dp inline search above the alphabetical app list, in
   the same recessed terminal card as screen 1 and with the same 16 dp side
   margins. The search field is the only blinking cursor (an accent block
-  caret); list selection is accent `>` text. The fourth pad key is the
-  app-options key for the selected row, sitting under the search box; the 62×60
-  settings key at the bottom-right opens the launcher settings. Typing filters
+  caret); list selection is accent `>` text. The arrows sit under the search box;
+  the info key above the 62×60 settings key at the bottom-right opens the
+  app-options menu, and the settings key opens the launcher settings. Typing filters
   live; dragging the list carries the cursor to the row nearest the card centre.
   While the keyboard is up only the bottom settings key lifts, so it stays
   tappable. Leaving the screen clears an active search and drops the keyboard.
