@@ -59,7 +59,8 @@ stock system launcher.
   solid accent key with a page-coloured glyph (ink on paper). The app menu is a
   short in-window strip in the terminal-card style — `>` on the selected row in
   bold accent, no row fill — with uninstall and app info, plus reorder on the
-  home screen; the arrows move the cursor and `enter` activates. Reorder turns
+  home screen; the arrows move the cursor, `enter` activates, and Back — or the
+  info key again — dismisses it. Reorder turns
   the arrows into a move cursor (↕) and floats a faint
   `(use arrows to move, enter to confirm)` line above the card until `enter`
   confirms or Back cancels. The terminal card is a recessed panel with rounded

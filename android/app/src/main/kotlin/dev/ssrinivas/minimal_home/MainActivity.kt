@@ -182,7 +182,7 @@ class MainActivity : Activity() {
             onUp = { moveHome(-1) },
             onDown = { moveHome(1) },
             onEnter = { enterHome() },
-            onMenu = { homePage?.selectedPackage()?.let { showAppMenu(it, reorder = true) } },
+            onMenu = { toggleAppMenu(homePage?.selectedPackage(), reorder = true) },
             onSettings = { showSettings() },
             onPhone = { launchOrApps(AppsRepository.dialerPackages) },
             onCamera = { launchOrApps(AppsRepository.cameraPackages) },
@@ -191,7 +191,7 @@ class MainActivity : Activity() {
             this,
             palette,
             onLaunch = { launch(it) },
-            onMenu = { appsPage?.selectedPackage()?.let { showAppMenu(it) } },
+            onMenu = { toggleAppMenu(appsPage?.selectedPackage()) },
             onMenuMove = { moveAppMenu(it) },
             onMenuEnter = { activateAppMenu() },
             onSettings = { showSettings() },
@@ -527,6 +527,15 @@ class MainActivity : Activity() {
         appMenuIndex = 0
         appsPage?.setMenuOpen(true)
         renderAppMenu()
+    }
+
+    /** The info key opens the menu; pressing it again (or Back) closes it. */
+    private fun toggleAppMenu(pkg: String?, reorder: Boolean = false) {
+        if (appMenuOpen) {
+            closeAppMenu()
+        } else {
+            pkg?.let { showAppMenu(it, reorder) }
+        }
     }
 
     private class AppMenuRow(val root: LinearLayout, val title: TextView, val label: String)

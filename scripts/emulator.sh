@@ -129,6 +129,15 @@ run_checks() {
     tap_desc down
     sleep 1
 
+    # Info key toggles the app menu; Back is not needed to dismiss it.
+    tap_desc "app options"
+    sleep 1
+    assert_ui 'content-desc="uninstall, selected"'
+    tap_desc "app options"
+    sleep 1
+    python3 "$UI" "$SERIAL" assert-absent 'content-desc="uninstall, selected"' >/dev/null
+    assert_ui 'hint="search apps"'
+
     # Settings sheet.
     tap_desc "open settings"
     sleep 1
