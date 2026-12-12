@@ -138,7 +138,7 @@ class HomePage(
             FrameLayout.LayoutParams(
                 LayoutParams.WRAP_CONTENT,
                 LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER_VERTICAL or Gravity.CENTER_HORIZONTAL,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL,
             ),
         )
         // The info key sits at the bottom of the column, 12 dp above the camera
