@@ -139,7 +139,7 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
 - Card + pad group is vertically centred between the battery header and the
   phone/camera row; the pad is centred against the card. Home pad: 62×60 keys,
   12 dp gaps, Lucide 26 px icons; `enter` has an accent top face. The page `right`
-  key is fill-only and **20 dp below `down`**. `up`/`down` fire on press and
+  key is fill-only and **12 dp below `down`**, so all four pad keys are equidistant. `up`/`down` fire on press and
   auto-repeat (350 ms, then every 110 ms); `enter`/page keys fire on release.
   Holding `enter` for the platform long-press timeout opens the app menu instead
   of launching: on home that is `reorder`, `uninstall` and `app info`; on apps
@@ -182,7 +182,7 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   (and drops the keyboard first). `up`/`down` repeat as above. Touch scrolling is allowed;
   the cursor snaps to the row nearest the card centre.
 - Pad has `up`, `enter`, `down`, then a fill-only `left` arrow (62×60, 26 px
-  icons, 20 dp below `down`) immediately under the search box; the 62×60 settings
+  icons, 12 dp below `down`) immediately under the search box; the 62×60 settings
   key is anchored to the bottom of the right column. While the keyboard is up
   only the settings key lifts, by the IME inset beyond a **146 dp clearance**
   (cap 220 dp); the pad is already above the IME.
@@ -304,8 +304,8 @@ keeps it reading as a keycap. The top face drops 1 dp while pressed. Paper uses
 a much softer bevel (10% base, 4.5% face, 42% white hairline) because a bright
 highlight reads as glossy plastic on cream, and its enter inverts to a solid ink
 face with a cream glyph — paper's accent is the ink itself. The recessed terminal panel uses a 10 dp rounded outer edge, an
-8 dp rounded face, a 2 dp inset bevel and a 1 dp outline. Page keys sit 20 dp
-below `down`. Enter/page keys fire on release; up/down fire on press and repeat.
+8 dp rounded face, a 2 dp inset bevel and a 1 dp outline. Page keys sit 12 dp
+below `down`, so the four keys share one gap. Enter/page keys fire on release; up/down fire on press and repeat.
 Every key consumes touch so the page long-press cannot fire mid-press.
 
 Paper mode uses `Palette.accent` (dark) — never `style.accent` directly.

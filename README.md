@@ -52,7 +52,7 @@ stock system launcher.
   tappable: the right-hand pad moves an accent `>` cursor, and `enter` launches.
   `up`/`down` auto-repeat while held. The card and pad group is vertically
   centred between the battery header and the phone/camera row; the pad is
-  centred against the card. The home page arrow is a `right` key 20 dp below
+  centred against the card. The home page arrow is a `right` key 12 dp below
   `down`. Keycaps use a subtle 8-bit bevel: 8 dp rounded corners, a 2 dp
   top/left highlight and bottom/right shade, and a flat inset top face. There is
   no button outline or outer shadow; `enter` is a solid accent key with a

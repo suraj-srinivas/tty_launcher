@@ -128,7 +128,7 @@ class HomePage(
             keyHeightDp = 60f,
             iconSizeDp = 26f,
             gapDp = 12f,
-            pageGapDp = 20f,
+            pageGapDp = 12f,
             emphasizeEnter = true,
             onUp = onUp,
             onEnter = onEnter,
