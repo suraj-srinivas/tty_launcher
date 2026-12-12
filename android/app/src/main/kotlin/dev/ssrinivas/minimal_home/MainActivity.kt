@@ -8,8 +8,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.LauncherApps
-import android.content.pm.ShortcutInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -21,7 +19,6 @@ import android.os.BatteryManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.Process
 import android.provider.Settings
 import android.util.Log
 import android.util.TypedValue
@@ -52,7 +49,6 @@ class MainActivity : Activity() {
     private lateinit var prefs: FlutterPrefs
     private lateinit var repo: AppsRepository
     private lateinit var palette: Palette
-    private val launcherApps: LauncherApps? by lazy { getSystemService(LauncherApps::class.java) }
 
     private var homePage: HomePage? = null
     private var appsPage: AppsPage? = null
@@ -67,6 +63,10 @@ class MainActivity : Activity() {
     private var batteryLevel = -1
     private var charging = false
     private var receiverRegistered = false
+    private var refreshAppsOnResume = false
+    private var reorderMode = false
+    private var reorderPackage: String? = null
+    private var reorderSnapshot: List<String>? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
@@ -119,7 +119,8 @@ class MainActivity : Activity() {
         // Coming back to the launcher always starts on screen 1 with no stale
         // filter, exactly like the Flutter build.
         if (pageIndex != 0) goToPage(0, animate = false)
-        reloadApps(force = false)
+        reloadApps(force = refreshAppsOnResume)
+        refreshAppsOnResume = false
     }
 
     override fun onPause() {
@@ -143,6 +144,10 @@ class MainActivity : Activity() {
     override fun onBackPressed() = handleBack()
 
     private fun handleBack() {
+        if (reorderMode) {
+            endReorder(commit = false)
+            return
+        }
         if (favoritesOverlay != null) {
             closeFavorites(save = false)
             return
@@ -166,7 +171,7 @@ class MainActivity : Activity() {
             onUp = { moveHome(-1) },
             onDown = { moveHome(1) },
             onEnter = { enterHome() },
-            onMenu = { homePage?.selectedPackage()?.let { showAppMenu(it) } },
+            onMenu = { homePage?.selectedPackage()?.let { showAppMenu(it, reorder = true) } },
             onRight = { goToPage(1) },
             onSettings = { showSettings() },
             onPhone = { launchOrApps(AppsRepository.dialerPackages) },
@@ -248,6 +253,7 @@ class MainActivity : Activity() {
 
     private fun goToPage(index: Int, animate: Boolean = true) {
         if (index == pageIndex) return
+        endReorder(commit = true)
         val previous = pageIndex
         if (index == 0) {
             // Leaving screen 2 drops the filter and the keyboard so coming back
@@ -323,12 +329,20 @@ class MainActivity : Activity() {
     private fun moveHome(delta: Int) {
         val count = repo.favoriteRows.size
         if (count == 0) return
+        if (reorderMode) {
+            repo.favoriteRows.getOrNull(homeSelected)?.packageName?.let { moveFavourite(it, delta) }
+            return
+        }
         val next = (homeSelected + delta) % count
         homeSelected = if (next < 0) next + count else next
         homePage?.setSelected(homeSelected)
     }
 
     private fun enterHome() {
+        if (reorderMode) {
+            endReorder(commit = true)
+            return
+        }
         val rows = repo.favoriteRows
         if (rows.isEmpty()) return
         val index = homeSelected.coerceIn(0, rows.size - 1)
@@ -434,9 +448,10 @@ class MainActivity : Activity() {
     /**
      * The enter long-press. Launchers show an icon's shortcuts and app info on
      * a long press; this is the text-only equivalent, in the same sheet style
-     * as settings.
+     * as settings. On the home screen it also carries the favourite reorder
+     * actions, since there is no icon to drag.
      */
-    private fun showAppMenu(pkg: String) {
+    private fun showAppMenu(pkg: String, reorder: Boolean = false) {
         val label = repo.apps.firstOrNull { it.packageName == pkg }?.label
             ?: runCatching {
                 packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
@@ -470,21 +485,19 @@ class MainActivity : Activity() {
         content.addView(labelView(palette.label(pkg), palette.muted, 11f, letterSpacing = 0.06f))
         content.addView(View(this), LinearLayout.LayoutParams(1, dpI(14f)))
 
-        content.addView(sheetRow("open", "›") {
-            dialog.dismiss()
-            launch(pkg)
-        })
-        for (shortcut in appShortcuts(pkg)) {
-            val shortcutLabel = (shortcut.shortLabel ?: shortcut.longLabel)?.toString()
-            if (shortcutLabel.isNullOrBlank()) continue
-            content.addView(sheetRow(palette.label(shortcutLabel), "›") {
+        if (reorder) {
+            content.addView(sheetRow("reorder", "\u2195") {
                 dialog.dismiss()
-                startShortcut(shortcut)
+                startReorder(pkg)
             })
         }
-        content.addView(sheetRow("app info", "›") {
+        content.addView(sheetRow("app info", "\u203a") {
             dialog.dismiss()
             openAppInfo(pkg)
+        })
+        content.addView(sheetRow("uninstall", "\u203a") {
+            dialog.dismiss()
+            uninstallApp(pkg)
         })
 
         dialog.setContentView(content)
@@ -500,34 +513,76 @@ class MainActivity : Activity() {
         window.insetsController?.hide(WindowInsets.Type.statusBars())
     }
 
-    private fun appShortcuts(pkg: String): List<ShortcutInfo> = runCatching {
-        launcherApps?.getShortcuts(
-            LauncherApps.ShortcutQuery()
-                .setPackage(pkg)
-                .setQueryFlags(
-                    LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
-                        LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST,
-                ),
-            Process.myUserHandle(),
-        )
-    }.getOrNull().orEmpty().filter { it.isEnabled }
-
-    private fun startShortcut(shortcut: ShortcutInfo) {
-        val started = runCatching {
-            launcherApps?.startShortcut(
-                shortcut.`package`,
-                shortcut.id,
-                null,
-                null,
-                Process.myUserHandle(),
-            )
-        }.isSuccess
-        val intent = shortcut.intent
-        if (!started && intent != null) {
-            runCatching {
-                startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }.onFailure { Log.w("TerminalLauncher", "could not start shortcut ${shortcut.id}", it) }
+    /**
+     * Swaps a favourite with its neighbour in the stored order and keeps the
+     * home cursor on it, so repeated moves walk the app up or down the list.
+     */
+    private fun moveFavourite(pkg: String, delta: Int) {
+        val rows = repo.favoriteRows
+        val index = rows.indexOfFirst { it.packageName == pkg }
+        if (index < 0) return
+        val neighbour = rows.getOrNull(index + delta)?.packageName ?: return
+        val order = repo.favorites.toMutableList()
+        val a = order.indexOf(pkg)
+        val b = order.indexOf(neighbour)
+        if (a < 0 || b < 0) return
+        order[a] = neighbour
+        order[b] = pkg
+        repo.setFavorites(order)
+        homePage?.setFavorites(repo.favoriteRows)
+        val moved = repo.favoriteRows.indexOfFirst { it.packageName == pkg }
+        homeSelected = when {
+            moved >= 0 -> moved
+            repo.favoriteRows.isEmpty() -> 0
+            else -> homeSelected.coerceIn(0, repo.favoriteRows.size - 1)
         }
+        homePage?.setSelected(homeSelected)
+    }
+
+    /**
+     * Reorder mode: the pad's up/down keys move the selected favourite itself
+     * (auto-repeat still applies), `enter` confirms and back cancels.
+     */
+    private fun startReorder(pkg: String) {
+        if (repo.favoriteRows.size < 2) return
+        val index = repo.favoriteRows.indexOfFirst { it.packageName == pkg }
+        if (index < 0) return
+        reorderMode = true
+        reorderPackage = pkg
+        reorderSnapshot = repo.favorites
+        homeSelected = index
+        homePage?.setSelected(index)
+        homePage?.setReorderMode(true)
+    }
+
+    private fun endReorder(commit: Boolean) {
+        if (!reorderMode) return
+        reorderMode = false
+        homePage?.setReorderMode(false)
+        if (!commit) {
+            reorderSnapshot?.let { saved ->
+                repo.setFavorites(saved)
+                homePage?.setFavorites(repo.favoriteRows)
+                val restored = repo.favoriteRows.indexOfFirst { it.packageName == reorderPackage }
+                homeSelected = when {
+                    restored >= 0 -> restored
+                    repo.favoriteRows.isEmpty() -> 0
+                    else -> homeSelected.coerceIn(0, repo.favoriteRows.size - 1)
+                }
+                homePage?.setSelected(homeSelected)
+            }
+        }
+        reorderSnapshot = null
+        reorderPackage = null
+    }
+
+    /** Opens the system uninstall confirmation, then reloads the app list. */
+    private fun uninstallApp(pkg: String) {
+        refreshAppsOnResume = true
+        val intent = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(intent) }
+            .onFailure { Log.w("TerminalLauncher", "could not uninstall $pkg", it) }
     }
 
     private fun openAppInfo(pkg: String) {
@@ -542,6 +597,7 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------- settings ---
 
     private fun showSettings() {
+        endReorder(commit = true)
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val content = buildSettingsContent(dialog)

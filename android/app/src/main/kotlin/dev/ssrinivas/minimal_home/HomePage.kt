@@ -200,6 +200,11 @@ class HomePage(
 
     fun selection(): Int = selected
 
+    /** Enter long-press reorder mode: arrows move the app, enter confirms. */
+    fun setReorderMode(on: Boolean) {
+        card.setReorderMode(on)
+    }
+
     /** Package under the cursor, for the enter long-press menu. */
     fun selectedPackage(): String? = card.selectedPackage()
 

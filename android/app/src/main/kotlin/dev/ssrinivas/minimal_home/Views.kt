@@ -353,6 +353,7 @@ class HomeCardView(context: Context, private val palette: Palette) : View(contex
 
     private var rows: List<FavoriteRow> = emptyList()
     private var selected = 0
+    private var reorderMode = false
     private var offset = 0f
     private var animator: android.animation.ValueAnimator? = null
 
@@ -367,8 +368,21 @@ class HomeCardView(context: Context, private val palette: Palette) : View(contex
         contentDescription = if (label == null) {
             "Favourites. No apps."
         } else {
-            "Favourites. $label selected. ${rows.size} apps. Use the arrow keys to move and Enter to open."
+            val hint = if (reorderMode) {
+                "Reorder mode. Use the arrows to move it and Enter to confirm, Back to cancel."
+            } else {
+                "Use the arrow keys to move and Enter to open."
+            }
+            "Favourites. $label selected. ${rows.size} apps. $hint"
         }
+    }
+
+    /** Enter long-press reorder mode: the cursor becomes a move marker. */
+    fun setReorderMode(on: Boolean) {
+        if (reorderMode == on) return
+        reorderMode = on
+        updateAccessibility()
+        invalidate()
     }
 
     fun setContent(rows: List<FavoriteRow>, selected: Int) {
@@ -471,7 +485,11 @@ class HomeCardView(context: Context, private val palette: Palette) : View(contex
                 val isSelected = i == selected
                 val p = if (isSelected) boldPaint else paint
                 p.color = if (isSelected) palette.accent else palette.fg
-                val prefix = if (isSelected) "> " else "  "
+                val prefix = when {
+                    isSelected && reorderMode -> "\u2195 "
+                    isSelected -> "> "
+                    else -> "  "
+                }
                 val baseline = rowTop + rowHeight / 2f - (p.ascent() + p.descent()) / 2f
                 canvas.save()
                 canvas.clipRect(0f, padTop, w, viewportBottom)

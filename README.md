@@ -56,10 +56,11 @@ stock system launcher.
   `down`. Keycaps use a subtle 8-bit bevel: 8 dp rounded corners, a 2 dp
   top/left highlight and bottom/right shade, and a flat inset top face. There is
   no button outline or outer shadow; `enter` is a solid accent key with a
-  page-coloured glyph (ink on paper). Holding `enter` opens the selected app's
-  launcher menu — open, its shortcuts and app info. The terminal card is a
-  recessed panel with rounded 10 dp corners, a 2 dp inset bevel and a thin
-  outline.
+  page-coloured glyph (ink on paper). Holding `enter` opens the app menu: app
+  info and uninstall, plus reorder on the home screen; reorder turns the arrows
+  into a move cursor (↕) until `enter` confirms or Back cancels. The terminal
+  card is a recessed panel with rounded 10 dp corners, a 2 dp inset bevel and a
+  thin outline.
 - **Screen 2** — a boxed 64 dp inline search above the alphabetical app list, in
   the same recessed terminal card as screen 1 and with the same 16 dp side
   margins.

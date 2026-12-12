@@ -17,8 +17,10 @@
   shadows, and the apps-screen keys match the home keys at 62×60 dp. Enter is a
   solid accent key with a page-coloured glyph in every preset (ink on paper).
   All labels are lower case. The apps search box is 64 dp with 17 sp text in
-  every preset. Long-pressing `enter` opens the selected app's shortcuts and
-  app info, like long-pressing an icon in a stock launcher.
+  every preset. Long-pressing `enter` opens app info and a one-tap uninstall
+  (the system still asks to confirm); on the home screen it also offers
+  `reorder`, which moves the selected favourite with the arrow keys and
+  confirms on `enter`.
 - Optional generated lock-screen wallpaper.
 - Favourites editor, settings sheet and system Home-app shortcut.
 - No internet permission, ads, analytics or accounts.

@@ -141,10 +141,14 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   12 dp gaps, Lucide 26 px icons; `enter` has an accent top face. The page `right`
   key is fill-only and **20 dp below `down`**. `up`/`down` fire on press and
   auto-repeat (350 ms, then every 110 ms); `enter`/page keys fire on release.
-  Holding `enter` for the platform long-press timeout opens the selected app's
-  launcher menu (open, its dynamic/manifest shortcuts, app info) instead of
-  launching; dragging off the key cancels the hold. Haptics: selection click per
-  initial step, light impact for enter/actions, long-press for the menu.
+  Holding `enter` for the platform long-press timeout opens the app menu instead
+  of launching: on home that is `reorder`, `app info` and `uninstall`; on apps
+  just `app info` and `uninstall`. Dragging off the key cancels the hold.
+  `reorder` closes the sheet and puts the favourites card in move mode: the
+  cursor becomes `↕`, `up`/`down` (including auto-repeat) move the selected app
+  through the list, `enter` confirms, and Back — or leaving the page — cancels
+  and restores the old order. Haptics: selection click per initial step, light
+  impact for enter/actions, long-press for the menu.
 - Bottom: icon keycaps **phone** and **camera** (150×60 dp). Missing
   dialer/camera falls back to opening the apps page.
 - Hold still anywhere (except keys) and release to open settings. Swipes never
@@ -191,8 +195,12 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
 - The lock screen cannot be restyled by a launcher. *lock screen wallpaper*
   renders the preset background (+ scanlines on phosphor presets, no text) and
   applies it to `FLAG_SYSTEM`/`FLAG_LOCK`. One UI keeps its own clock.
-- Long-press `enter` uses `LauncherApps` for the app's shortcuts and
-  `ACTION_APPLICATION_DETAILS_SETTINGS` for app info; the sheet matches settings.
+- Long-press `enter`: `ACTION_APPLICATION_DETAILS_SETTINGS` for app info and
+  `ACTION_DELETE` for uninstall (Android always shows its own confirmation; the
+  app list is force-reloaded on resume). Reorder mode rewrites the package order
+  in `repo.favorites` and re-derives `favoriteRows`, so uninstalled or
+  duplicate-label entries cannot leave the cursor pointing at the wrong row;
+  cancelling restores the pre-mode snapshot.
 - Presets: see §8. Solarized is the fresh-install default.
 - F-Droid metadata: `fdroid/metadata/dev.ssrinivas.minimal_home.yml`; listing
   text and screenshots: `fastlane/`. The app is portrait-first; a responsive
@@ -367,7 +375,10 @@ JetBrains Mono OFL, VT323 OFL, IBM Plex Mono OFL, Ubuntu Mono UFL. Icons:
 22. **Measure coordinates; don't eyeball.** Screenshots are 1080×2340; visual
     estimates were repeatedly ~100 px off. Use `uiautomator dump` for bounds.
     `adb shell input tap` pacing: use 0.7–1 s between scripted taps.
-23. **The emulator uses gesture navigation; the phone uses 3-button.** The nav
+23. **`ACTION_DELETE` needs `REQUEST_DELETE_PACKAGES`.** Without it the system
+    installer logs `does not have android.permission.REQUEST_DELETE_PACKAGES` and
+    closes without a prompt. It is a normal permission; no runtime request.
+24. **The emulator uses gesture navigation; the phone uses 3-button.** The nav
     inset changes, so absolute tap coordinates drift by ~24 dp. Use
     `scripts/ui.py`, which parses the current `uiautomator` bounds, instead of
     fixed points for emulator tests.
