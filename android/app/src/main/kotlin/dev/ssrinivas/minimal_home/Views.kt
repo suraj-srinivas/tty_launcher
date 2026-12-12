@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
@@ -20,8 +19,8 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
-import android.view.ViewOutlineProvider
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Space
 import kotlin.math.roundToInt
@@ -45,21 +44,25 @@ fun textPaint(palette: Palette, context: Context, sp: Float): TextPaint =
         isSubpixelText = true
     }
 
-/** A rounded terminal panel: surface fill, 1 px line frame, 10 dp radius. */
-fun cardDrawable(context: Context, palette: Palette): GradientDrawable =
-    GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = context.dp(10f)
-        setColor(palette.surface)
-        setStroke(context.dpI(1f), palette.line)
-    }
-
 fun searchDrawable(context: Context, palette: Palette, focused: Boolean): GradientDrawable =
     GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = context.dp(10f)
         setColor(Color.TRANSPARENT)
         setStroke(context.dpI(1f), if (focused) palette.fg else palette.line)
+    }
+
+fun panelShadow(palette: Palette): Int =
+    Palette.blend(
+        palette.surface,
+        Palette.withAlpha(Color.BLACK, if (palette.light) 0.16f else 0.28f),
+    )
+
+fun panelHighlight(palette: Palette): Int =
+    if (palette.light) {
+        Palette.blend(palette.surface, Palette.withAlpha(Color.WHITE, 0.55f))
+    } else {
+        Palette.blend(palette.surface, Palette.withAlpha(palette.fg, 0.12f))
     }
 
 // ------------------------------------------------------------------ icons ---
@@ -108,14 +111,21 @@ class KeycapView(
 ) : View(context) {
     private val handler = Handler(Looper.getMainLooper())
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val topPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         isFilterBitmap = true
         isDither = true
     }
     private val icon: Bitmap = Icons.bitmap(context, glyph)
     private val corner = context.dp(8f)
+    private val faceCorner = context.dp(6f)
     private val rect = RectF()
+    private val topRect = RectF()
     private val iconRect = RectF()
+    private val basePath = Path()
+    private val facePath = Path()
     private val accentFilter = PorterDuffColorFilter(palette.accent, PorterDuff.Mode.SRC_IN)
     private val fgFilter = PorterDuffColorFilter(palette.fg, PorterDuff.Mode.SRC_IN)
     private val mutedFilter = PorterDuffColorFilter(palette.muted, PorterDuff.Mode.SRC_IN)
@@ -134,20 +144,11 @@ class KeycapView(
         isClickable = true
         isFocusable = true
         contentDescription = glyph.semantic
-        // A soft, fill-only keycap. Elevation gives a subtle ambient shadow
-        // without drawing a frame; the terminal card keeps its own outline.
-        elevation = context.dp(1.5f)
-        outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) {
-                outline.setRoundRect(0, 0, view.width, view.height, corner)
-            }
-        }
     }
 
     fun setPressedState(value: Boolean) {
         if (pressed == value) return
         pressed = value
-        elevation = context.dp(if (value) 0.5f else 1.5f)
         invalidate()
     }
 
@@ -210,27 +211,61 @@ class KeycapView(
         val w = width.toFloat()
         val h = height.toFloat()
         rect.set(0f, 0f, w, h)
-        val inset = context.dp(0.5f)
-        rect.inset(inset, inset)
 
-        // Keycaps are fill-only: no frame. The terminal card keeps its border.
         if (boxed) {
-            val base = if (emphasized) palette.accent else palette.fg
-            val alpha = when {
-                pressed -> 0.16f
-                emphasized -> 0.10f
-                else -> 0.06f
+            val color = if (emphasized) palette.accent else palette.fg
+            val bevel = context.dp(2f)
+            val shift = if (pressed) context.dp(1f) else 0f
+
+            val base = Palette.blend(
+                palette.bg,
+                Palette.withAlpha(color, if (palette.light) 0.18f else 0.08f),
+            )
+            val face = Palette.blend(
+                palette.bg,
+                Palette.withAlpha(color, if (palette.light) 0.07f else 0.16f),
+            )
+            val highlight = if (palette.light) {
+                Palette.blend(palette.bg, Palette.withAlpha(Color.WHITE, 0.55f))
+            } else {
+                Palette.blend(palette.bg, Palette.withAlpha(color, 0.24f))
             }
-            fillPaint.color = Palette.withAlpha(base, alpha)
-            canvas.drawRoundRect(rect, corner, corner, fillPaint)
+            val shade = if (palette.light) {
+                Palette.blend(palette.bg, Palette.withAlpha(color, 0.30f))
+            } else {
+                Palette.blend(base, Palette.withAlpha(Color.BLACK, 0.28f))
+            }
+
+            basePath.reset()
+            basePath.addRoundRect(rect, corner, corner, Path.Direction.CW)
+            fillPaint.color = base
+            canvas.drawPath(basePath, fillPaint)
+
+            canvas.save()
+            canvas.clipPath(basePath)
+            highlightPaint.color = highlight
+            canvas.drawRect(0f, 0f, w, bevel, highlightPaint)
+            canvas.drawRect(0f, bevel, bevel, h - bevel, highlightPaint)
+            shadowPaint.color = shade
+            canvas.drawRect(0f, h - bevel, w, h, shadowPaint)
+            canvas.drawRect(w - bevel, bevel, w, h - bevel, shadowPaint)
+            canvas.restore()
+
+            topRect.set(bevel, bevel + shift, w - bevel, h - bevel + shift)
+            facePath.reset()
+            facePath.addRoundRect(topRect, faceCorner, faceCorner, Path.Direction.CW)
+            topPaint.color = face
+            canvas.drawPath(facePath, topPaint)
+
         } else {
-            fillPaint.color = if (pressed) Palette.withAlpha(palette.fg, 0.10f) else Color.TRANSPARENT
+            fillPaint.color = if (pressed) Palette.withAlpha(palette.fg, 0.14f) else Color.TRANSPARENT
             canvas.drawRoundRect(rect, corner, corner, fillPaint)
+            topRect.set(rect)
         }
 
         val size = context.dp(iconSizeDp)
-        val left = (w - size) / 2f
-        val top = (h - size) / 2f
+        val left = (topRect.left + topRect.right - size) / 2f
+        val top = (topRect.top + topRect.bottom - size) / 2f
         iconPaint.colorFilter = when {
             boxed -> accentFilter
             pressed -> fgFilter
@@ -254,11 +289,14 @@ class HomeCardView(context: Context, private val palette: Palette) : View(contex
     private val boldPaint = textPaint(palette, context, 16f).apply {
         typeface = palette.typeface(context, bold = true)
     }
-    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val clipPath = Path()
-    private val cardRect = RectF()
-    private val clipRect = RectF()
+    private val fillPaint = Paint().apply { isAntiAlias = false }
+    private val framePaint = Paint().apply {
+        style = Paint.Style.STROKE
+        isAntiAlias = false
+    }
+    private val highlightPaint = Paint().apply { isAntiAlias = false }
+    private val panelPath = Path()
+    private val facePath = Path()
     private var rowHeight = context.textPx(palette, 16f) * 1.6f
 
     private var rows: List<FavoriteRow> = emptyList()
@@ -336,27 +374,42 @@ class HomeCardView(context: Context, private val palette: Palette) : View(contex
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
-        cardRect.set(0f, 0f, w, h)
-        fillPaint.color = palette.surface
-        canvas.drawRoundRect(cardRect, context.dp(10f), context.dp(10f), fillPaint)
+        val bevel = context.dp(2f)
+        val shadow = panelShadow(palette)
+        val highlight = panelHighlight(palette)
 
-        val inset = context.dp(0.5f)
-        cardRect.inset(inset, inset)
+        // Recessed terminal panel with rounded corners: a subtle dark top/left
+        // wall, subtle light bottom/right lip, flat surface and a thin outline.
+        panelPath.reset()
+        panelPath.addRoundRect(RectF(0f, 0f, w, h), context.dp(10f), context.dp(10f), Path.Direction.CW)
+        facePath.reset()
+        facePath.addRoundRect(
+            RectF(bevel, bevel, w - bevel, h - bevel),
+            context.dp(8f), context.dp(8f), Path.Direction.CW,
+        )
+
+        fillPaint.color = shadow
+        canvas.drawPath(panelPath, fillPaint)
+
+        val saved = canvas.save()
+        canvas.clipPath(panelPath)
+        highlightPaint.color = highlight
+        canvas.drawRect(0f, h - bevel, w, h, highlightPaint)
+        canvas.drawRect(w - bevel, bevel, w, h, highlightPaint)
+        fillPaint.color = palette.surface
+        canvas.drawPath(facePath, fillPaint)
+        canvas.restoreToCount(saved)
+
         framePaint.strokeWidth = context.dp(1f)
         framePaint.color = palette.line
-        canvas.drawRoundRect(cardRect, context.dp(10f), context.dp(10f), framePaint)
+        canvas.drawPath(panelPath, framePaint)
 
-        clipPath.reset()
-        clipRect.set(0f, 0f, w, h)
-        clipPath.addRoundRect(clipRect, context.dp(9f), context.dp(9f), Path.Direction.CW)
-        val saved = canvas.save()
-        canvas.clipPath(clipPath)
-
+        val rowClip = canvas.save()
+        canvas.clipPath(facePath)
         if (rows.isNotEmpty()) {
             val padX = context.dp(18f)
             val padTop = context.dp(14f)
             val viewportBottom = (h - context.dp(12f) - context.dp(1f)).coerceAtLeast(padTop)
-            val fm = paint.fontMetrics
             for (i in rows.indices) {
                 val rowTop = padTop + i * rowHeight - offset
                 if (rowTop + rowHeight <= padTop - 0.5f || rowTop >= viewportBottom) continue
@@ -376,7 +429,7 @@ class HomeCardView(context: Context, private val palette: Palette) : View(contex
                 canvas.restore()
             }
         }
-        canvas.restoreToCount(saved)
+        canvas.restoreToCount(rowClip)
     }
 }
 
@@ -574,16 +627,68 @@ fun navPad(
     return pad
 }
 
-/** Clip a card's children (the app ListView) to its rounded outline. */
-private val cardOutline = object : ViewOutlineProvider() {
-    override fun getOutline(view: View, outline: Outline) {
-        outline.setRoundRect(0, 0, view.width, view.height, view.context.dp(10f))
+/**
+ * Recessed terminal panel for the apps list. Same 8-bit inset treatment as the
+ * home favourites card; the ListView is clipped to the sunken face.
+ */
+class TerminalPanel(context: Context, private val palette: Palette) : FrameLayout(context) {
+    private val fillPaint = Paint().apply { isAntiAlias = false }
+    private val highlightPaint = Paint().apply { isAntiAlias = false }
+    private val framePaint = Paint().apply {
+        style = Paint.Style.STROKE
+        isAntiAlias = false
+    }
+    private val panelPath = Path()
+    private val facePath = Path()
+    private val bevel = context.dp(2f)
+
+    init {
+        setWillNotDraw(false)
+        setBackgroundColor(Color.TRANSPARENT)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        panelPath.reset()
+        panelPath.addRoundRect(
+            RectF(0f, 0f, w.toFloat(), h.toFloat()),
+            context.dp(10f), context.dp(10f), Path.Direction.CW,
+        )
+        facePath.reset()
+        facePath.addRoundRect(
+            RectF(bevel, bevel, w - bevel, h - bevel),
+            context.dp(8f), context.dp(8f), Path.Direction.CW,
+        )
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (panelPath.isEmpty) return
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val shadow = panelShadow(palette)
+        val highlight = panelHighlight(palette)
+
+        fillPaint.color = shadow
+        canvas.drawPath(panelPath, fillPaint)
+
+        val saved = canvas.save()
+        canvas.clipPath(panelPath)
+        highlightPaint.color = highlight
+        canvas.drawRect(0f, h - bevel, w, h, highlightPaint)
+        canvas.drawRect(w - bevel, bevel, w, h, highlightPaint)
+        fillPaint.color = palette.surface
+        canvas.drawPath(facePath, fillPaint)
+        canvas.restoreToCount(saved)
+
+        framePaint.strokeWidth = context.dp(1f)
+        framePaint.color = palette.line
+        canvas.drawPath(panelPath, framePaint)
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        val saved = canvas.save()
+        canvas.clipPath(facePath)
+        super.dispatchDraw(canvas)
+        canvas.restoreToCount(saved)
     }
 }
-
-fun roundedFrame(context: Context, palette: Palette): android.widget.FrameLayout =
-    android.widget.FrameLayout(context).apply {
-        background = cardDrawable(context, palette)
-        clipToOutline = true
-        outlineProvider = cardOutline
-    }

@@ -158,7 +158,7 @@ class AppsPage(
             clipChildren = false
             clipToPadding = false
         }
-        val card = roundedFrame(context, palette)
+        val card = TerminalPanel(context, palette)
         card.addView(list, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         card.addView(empty, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
@@ -215,9 +215,9 @@ class AppsPage(
         val pad = navPad(
             context,
             palette,
-            keyWidthDp = 74f,
-            keyHeightDp = 56f,
-            iconSizeDp = 24f,
+            keyWidthDp = 62f,
+            keyHeightDp = 60f,
+            iconSizeDp = 26f,
             gapDp = 12f,
             pageGapDp = 20f,
             emphasizeEnter = true,
@@ -241,7 +241,7 @@ class AppsPage(
         rightColumn.addView(pad, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         rightColumn.addView(View(context), LinearLayout.LayoutParams(1, context.dpI(12f)))
         rightColumn.addView(
-            keycap(context, palette, Glyph.SETTINGS, 74f, 56f, 24f) {
+            keycap(context, palette, Glyph.SETTINGS, 62f, 60f, 26f) {
                 hideKeyboard()
                 onSettings()
             },

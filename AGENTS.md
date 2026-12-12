@@ -128,8 +128,9 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   2026`, 14 sp), battery bar plus percentage (14 sp). While charging, a painted
   lightning bolt appears in the preset accent. Battery comes from the sticky
   `ACTION_BATTERY_CHANGED` broadcast.
-- Favourites live in a **boxed terminal card**: `surface` fill, 1 dp `line`
-  border, 10 dp radius, 18 dp horizontal padding, 14 dp top / 12 dp bottom. Its
+- Favourites live in a **recessed terminal panel**: `surface` face, 10 dp
+  rounded corners, a 2 dp dark top/left bevel, a 2 dp light bottom/right lip,
+  and a 1 dp `line` outline; 18 dp horizontal padding, 14 dp top / 12 dp bottom. Its
   height is **exactly the four-key pad height** (284 dp), showing 10 rows at
   default type. Extra favourites are revealed by the pad; touch scrolling inside
   the card is disabled. Rows are 16 sp at 1.6 line height; every label is lower
@@ -137,8 +138,8 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   Rows are **not tappable**.
 - Card + pad group is vertically centred between the battery header and the
   phone/camera row; the pad is centred against the card. Home pad: 62×60 keys,
-  12 dp gaps, Lucide 26 px icons; `enter` has a faint accent wash. The page `right`
-  key is boxed and **20 dp below `down`**. `up`/`down` fire on press and
+  12 dp gaps, Lucide 26 px icons; `enter` has an accent top face. The page `right`
+  key is fill-only and **20 dp below `down`**. `up`/`down` fire on press and
   auto-repeat (350 ms, then every 110 ms); `enter`/page keys fire on release.
   Haptics: selection click per initial step, light impact for enter/actions.
 - Bottom: icon keycaps **phone** and **camera** (150×60 dp). Missing
@@ -156,7 +157,7 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   dismisses the keyboard. Filtering jumps the list to the top.
 - Leaving screen 2 clears an **active** search and drops the keyboard; a quiet
   page keeps its cursor and scroll.
-- Alphabetical app list inside the **same boxed card** as screen 1, filling from
+- Alphabetical app list inside the **same recessed panel** as screen 1, filling from
   the search box to the 8 dp bottom inset. Screen padding is 16 dp. The settings
   key lives outside the card, below the left arrow, bottom-aligned with the card.
   `[A]` headers are 11 sp; rows 16 sp at 1.6 line height. Selected row is accent
@@ -164,9 +165,9 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   cursor (an accent block caret). Rows are not tappable; the pad moves the cursor
   and `enter` launches. `up`/`down` repeat as above. Touch scrolling is allowed;
   the cursor snaps to the row nearest the card centre.
-- Pad has `up`, `enter`, `down`, then a boxed `left` arrow (74×56, 24 px icons,
-  20 dp below `down`), then a 74×56 settings key 12 dp below that. While the
-  keyboard is up the whole right column lifts by the IME inset beyond a **138 dp
+- Pad has `up`, `enter`, `down`, then a fill-only `left` arrow (62×60, 26 px icons,
+  20 dp below `down`), then a 62×60 settings key 12 dp below that. While the
+  keyboard is up the whole right column lifts by the IME inset beyond a **146 dp
   clearance**, capped at 220 dp.
 - Both pages stay mounted; the inactive one is `INVISIBLE`, not `GONE`, so
   returning is instant.
@@ -268,15 +269,17 @@ rows. Apps card fills above the settings key. Type scales by `style.scale`
 (all active presets 1.0); system font scale is clamped to 1.25.
 
 Icons: **Lucide** (ISC) PNG masks rasterised at 96 px and tinted through a
-`PorterDuffColorFilter(SRC_IN)`. Sizes: 26 dp home keys, 24 dp apps/action keys.
+`PorterDuffColorFilter(SRC_IN)`. Size: 26 dp on every key and action key.
 Do not hand-draw new glyphs; add an asset from the same set.
 
-Keycaps: 62×60 home, 74×56 apps/actions, 150×60 phone/camera. Keycaps are
-**fill-only** (no outline) with a **subtle 1.5 dp elevation shadow** (0.5 dp when
-pressed): 8 dp radius, 6% foreground wash, pressed 16%; enter uses a 10% accent
-wash. The terminal card keeps its 1 dp `line` border. Page keys sit 20 dp below
-`down`. Enter/page keys fire on release; up/down fire on press and repeat. Every
-key consumes touch so the page long-press cannot fire mid-press.
+Keycaps: 62×60 everywhere except the 150×60 phone/camera keys. They are
+**fill-only** (no outline, no outer shadow) with a subtle 8-bit bevel: 8 dp
+rounded corners, 6 dp rounded top face, 2 dp top/left highlight, 2 dp
+bottom/right shade, and an accent top face for enter. The top face drops 1 dp
+while pressed. The recessed terminal panel uses a 10 dp rounded outer edge, an
+8 dp rounded face, a 2 dp inset bevel and a 1 dp outline. Page keys sit 20 dp
+below `down`. Enter/page keys fire on release; up/down fire on press and repeat.
+Every key consumes touch so the page long-press cannot fire mid-press.
 
 Paper mode uses `Palette.accent` (dark) — never `style.accent` directly.
 
@@ -292,7 +295,7 @@ JetBrains Mono OFL, VT323 OFL, IBM Plex Mono OFL, Ubuntu Mono UFL. Icons:
    prefixed `flutter.`, string lists under LIST_PREFIX + `!` + JSON. Read the old
    Java-serialized form too. `favorites_seed` is stored as a long.
 3. **Do not replace a view's LayoutParams with WRAP_CONTENT** when adding it.
-   `KeycapView` already gets 74×56 from `keycap()`; overriding it to WRAP made the
+   `KeycapView` already gets 62×60 from `keycap()`; overriding it to WRAP made the
    settings key measure the full width, which starved the app card to 0 px and
    floated the pad into the centre. Pass explicit dp sizes or add without new LP.
 4. **Dialogs are positioned below the hidden status bar.** A full-screen `Dialog`

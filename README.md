@@ -45,21 +45,24 @@ stock system launcher.
 ## How it works
 
 - **Screen 1** — a large 24 h clock (hh:mm), date, and battery bar with
-  percentage (a lightning bolt appears while charging). Below it, a boxed
-  terminal card with the favourites. It is the same height as the four-key pad,
+  percentage (a lightning bolt appears while charging). Below it, a recessed
+  terminal panel with the favourites. It is the same height as the four-key pad,
   showing 10 apps at default type; extra favourites are revealed by the pad
   (touch scrolling is disabled inside the card). Nothing in the list is
   tappable: the right-hand pad moves an accent `>` cursor, and `enter` launches.
   `up`/`down` auto-repeat while held. The card and pad group is vertically
   centred between the battery header and the phone/camera row; the pad is
   centred against the card. The home page arrow is a `right` key 20 dp below
-  `down`. Keycaps are fill-only (no outline) with a subtle elevation shadow;
-  `enter` has a faint accent wash. The terminal card keeps its 1 dp outline.
+  `down`. Keycaps use a subtle 8-bit bevel: 8 dp rounded corners, a 2 dp
+  top/left highlight and bottom/right shade, and a flat inset top face. There is
+  no button outline or outer shadow; `enter` uses an accent top face. The
+  terminal card is a recessed panel with rounded 10 dp corners, a 2 dp inset
+  bevel and a thin outline.
 - **Screen 2** — a boxed inline search above the alphabetical app list, in the
-  same terminal card as screen 1 and with the same 16 dp side margins. The
-  search field is the only blinking cursor (an accent block caret); list
+  same recessed terminal card as screen 1 and with the same 16 dp side margins.
+  The search field is the only blinking cursor (an accent block caret); list
   selection is accent `>` text. The settings key sits below the left arrow,
-  same size as the pad keys and bottom-aligned with the card. Typing filters
+  the same 62×60 size as the pad keys, bottom-aligned with the card. Typing filters
   live; dragging the list carries the cursor to the row nearest the card centre.
   While the keyboard is up the right column lifts so `up`, `enter` and `down`
   stay tappable. Leaving the screen clears an active search and drops the

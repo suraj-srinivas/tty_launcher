@@ -12,8 +12,10 @@
 - All visible labels, dates and alphabetical headers are lower case.
 - Green, amber, DOS and Ubuntu use muted, low-saturation palettes. Every preset
   keeps the terminal card darker than the page.
-- Keycaps are fill-only with a subtle elevation shadow; the terminal card keeps
-  its outline. All labels are lower case.
+- Keycaps use a subtle 8-bit bevel with rounded corners; the terminal card is
+  recessed with a matching inset bevel. Buttons have no outlines or outer
+  shadows, and the apps-screen keys match the home keys at 62×60 dp. All labels
+  are lower case.
 - Optional generated lock-screen wallpaper.
 - Favourites editor, settings sheet and system Home-app shortcut.
 - No internet permission, ads, analytics or accounts.

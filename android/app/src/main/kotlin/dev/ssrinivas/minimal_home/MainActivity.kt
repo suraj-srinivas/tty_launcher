@@ -215,7 +215,7 @@ class MainActivity : Activity() {
             val lift = if (ime <= 0) {
                 0f
             } else {
-                (ime - dp(138f)).coerceIn(0f, dp(220f))
+                (ime - dp(146f)).coerceIn(0f, dp(220f))
             }
             appsPage?.setPadLift(lift)
             insets
@@ -531,14 +531,16 @@ class MainActivity : Activity() {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(2f)
                 setColor(
-                    if (selected) Palette.withAlpha(palette.accent, 0.12f) else Color.TRANSPARENT,
+                    if (selected) {
+                        Palette.withAlpha(palette.accent, 0.18f)
+                    } else {
+                        Palette.withAlpha(palette.fg, 0.06f)
+                    },
                 )
             }
             isClickable = true
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             contentDescription = if (selected) "$id preset, selected" else "$id preset"
-            elevation = dp(1f)
-            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             setOnClickListener { onClick() }
         }
 
