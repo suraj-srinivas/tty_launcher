@@ -139,8 +139,8 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
 - Card + pad group is vertically centred between the battery header and the
   phone/camera row; the pad is centred against the card. Home pad: 62×60 keys,
   one 12 dp gap, Lucide 26 px icons; `enter` has an accent top face and the
-  fourth key is an **info key** (a small lowercase `i`, drawn as text) that
-  opens the app menu. `up`/`down` fire on
+  fourth key is an **info key** (a small lowercase `i` inside a thin circle,
+  drawn as text) that opens the app menu. `up`/`down` fire on
   press and auto-repeat (350 ms, then every 110 ms); `enter` and the menu key
   fire on release. The menu is a **headerless in-window strip**, not a Dialog,
   only as tall as its rows, so the pad stays live. It reuses the recessed
@@ -182,7 +182,7 @@ APK size: **~2.6 MB release**. Cold start on the S24: **~116–125 ms** release
   and `enter` launches. The fourth pad key is the app-options key for the selected
   row (and drops the keyboard first). `up`/`down` repeat as above. Touch scrolling is allowed;
   the cursor snaps to the row nearest the card centre.
-- Pad has `up`, `enter`, `down`, then a 62×60 info key (small `i`), one gap below
+- Pad has `up`, `enter`, `down`, then a 62×60 info key (circled `i`), one gap below
   `down`, immediately under the search box; the real 62×60 settings key (sliders,
   launcher settings) is anchored to the bottom of the right column.
   While the keyboard is up only the bottom settings key lifts, by the IME inset

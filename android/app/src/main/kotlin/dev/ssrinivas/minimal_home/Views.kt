@@ -287,16 +287,23 @@ class KeycapView(
         val size = context.dp(iconSizeDp)
         val bitmap = icon
         if (bitmap == null) {
-            // A small lowercase "i" reads as an info key without borrowing the
+            // A small circled "i" reads as an info key without borrowing the
             // sliders glyph that belongs to launcher settings.
             iconPaint.colorFilter = null
             iconPaint.color = palette.accent
+            iconPaint.isAntiAlias = true
+            val cx = (topRect.left + topRect.right) / 2f
+            val cy = (topRect.top + topRect.bottom) / 2f
+            iconPaint.style = Paint.Style.STROKE
+            iconPaint.strokeWidth = context.dp(1.5f)
+            canvas.drawCircle(cx, cy, size * 0.46f, iconPaint)
+            iconPaint.style = Paint.Style.FILL
             iconPaint.textAlign = Paint.Align.CENTER
             iconPaint.typeface = palette.typeface(context)
-            iconPaint.textSize = size * 0.72f
+            iconPaint.textSize = size * 0.56f
             val fm = iconPaint.fontMetrics
-            val baseline = (topRect.top + topRect.bottom) / 2f - (fm.ascent + fm.descent) / 2f
-            canvas.drawText("i", (topRect.left + topRect.right) / 2f, baseline, iconPaint)
+            val baseline = cy - (fm.ascent + fm.descent) / 2f
+            canvas.drawText("i", cx, baseline, iconPaint)
         } else {
             val left = (topRect.left + topRect.right - size) / 2f
             val top = (topRect.top + topRect.bottom - size) / 2f

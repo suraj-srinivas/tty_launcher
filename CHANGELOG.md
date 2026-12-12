@@ -24,7 +24,7 @@
   floating above the card. The menu is a short, headerless terminal-style strip:
   `>` on the selected row in bold accent, no row fill, and the same 16 sp / 1.6
   line spacing as the card. All four pad keys share one 12 dp gap on both
-  screens; the fourth is a small `i` info key that toggles the app menu (Back also
+  screens; the fourth is a circled-`i` info key that toggles the app menu (Back also
   closes it), and the
   enter long-press is gone. On the apps screen the pad sits under the search
   box and the launcher-settings key is bottom-right. Horizontal swipes switch
