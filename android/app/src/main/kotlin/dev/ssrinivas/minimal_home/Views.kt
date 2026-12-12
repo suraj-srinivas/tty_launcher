@@ -128,6 +128,7 @@ class KeycapView(
     private val facePath = Path()
     private val accentFilter = PorterDuffColorFilter(palette.accent, PorterDuff.Mode.SRC_IN)
     private val fgFilter = PorterDuffColorFilter(palette.fg, PorterDuff.Mode.SRC_IN)
+    private val bgFilter = PorterDuffColorFilter(palette.bg, PorterDuff.Mode.SRC_IN)
     private val mutedFilter = PorterDuffColorFilter(palette.muted, PorterDuff.Mode.SRC_IN)
     private var pressed = false
 
@@ -212,28 +213,39 @@ class KeycapView(
         val h = height.toFloat()
         rect.set(0f, 0f, w, h)
 
+        val inverted = boxed && palette.light && emphasized
         if (boxed) {
             val color = if (emphasized) palette.accent else palette.fg
             val bevel = context.dp(2f)
             val shift = if (pressed) context.dp(1f) else 0f
 
-            val base = Palette.blend(
-                palette.bg,
-                Palette.withAlpha(color, if (palette.light) 0.18f else 0.08f),
-            )
-            val face = Palette.blend(
-                palette.bg,
-                Palette.withAlpha(color, if (palette.light) 0.07f else 0.16f),
-            )
-            val highlight = if (palette.light) {
-                Palette.blend(palette.bg, Palette.withAlpha(Color.WHITE, 0.55f))
+            val base: Int
+            val face: Int
+            val highlight: Int
+            val shade: Int
+            if (inverted) {
+                // On paper the accent is the ink, so tinting the enter face
+                // leaves it indistinguishable from the other keys. Invert it
+                // instead: a solid ink key with a cream glyph.
+                base = Palette.blend(palette.fg, Palette.withAlpha(Color.WHITE, 0.18f))
+                face = palette.fg
+                highlight = Palette.blend(palette.fg, Palette.withAlpha(Color.WHITE, 0.30f))
+                shade = Palette.blend(palette.fg, Palette.withAlpha(Color.BLACK, 0.35f))
+            } else if (palette.light) {
+                // Paper sits close to white, so a bright 55% highlight made the
+                // keys look like glossy plastic. Keep the bevel to a hairline.
+                base = Palette.blend(palette.bg, Palette.withAlpha(color, 0.10f))
+                face = Palette.blend(palette.bg, Palette.withAlpha(color, 0.045f))
+                highlight = Palette.blend(base, Palette.withAlpha(Color.WHITE, 0.42f))
+                shade = Palette.blend(palette.bg, Palette.withAlpha(color, 0.16f))
             } else {
-                Palette.blend(palette.bg, Palette.withAlpha(color, 0.24f))
-            }
-            val shade = if (palette.light) {
-                Palette.blend(palette.bg, Palette.withAlpha(color, 0.30f))
-            } else {
-                Palette.blend(base, Palette.withAlpha(Color.BLACK, 0.28f))
+                base = Palette.blend(palette.bg, Palette.withAlpha(color, 0.08f))
+                face = Palette.blend(
+                    palette.bg,
+                    Palette.withAlpha(color, if (emphasized) 0.26f else 0.16f),
+                )
+                highlight = Palette.blend(palette.bg, Palette.withAlpha(color, 0.24f))
+                shade = Palette.blend(base, Palette.withAlpha(Color.BLACK, 0.28f))
             }
 
             basePath.reset()
@@ -267,6 +279,7 @@ class KeycapView(
         val left = (topRect.left + topRect.right - size) / 2f
         val top = (topRect.top + topRect.bottom - size) / 2f
         iconPaint.colorFilter = when {
+            inverted -> bgFilter
             boxed -> accentFilter
             pressed -> fgFilter
             else -> mutedFilter
