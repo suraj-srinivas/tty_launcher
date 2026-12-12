@@ -33,7 +33,7 @@ Repo: https://github.com/suraj-srinivas/srj-terminal-phone.git
 Builds:
   - versionName: 1.0.0
     versionCode: 1
-    commit: 982daada8e78e50d25419d60b01b5914ff18d538
+    commit: 7a4f522214c33f9beeb25860aed969bc1ce52298
     subdir: android
     gradle:
       - yes
