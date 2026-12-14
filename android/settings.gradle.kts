@@ -18,5 +18,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "srj-terminal-phone"
+rootProject.name = "tty_launcher"
 include(":app")
