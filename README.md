@@ -8,6 +8,12 @@ favourites drawer and a searchable app list, set in JetBrains Mono.
 |---|---|---|
 | <img src="screenshots/home.png" width="240"> | <img src="screenshots/apps.png" width="240"> | <img src="screenshots/settings.png" width="240"> |
 
+## Download
+
+[**Download the APK**](https://github.com/suraj-srinivas/srj-terminal-phone/releases/latest/download/tty-launcher-1.0.0.apk)
+— Android 11+, ~3.2 MB. This is a debug-signed sideload build: open it on the
+phone and allow installs from your browser or file manager.
+
 ## Features
 
 - **Favourites drawer** — up/down to move, enter to launch, auto-repeat when
@@ -53,7 +59,8 @@ To make it the home app:
 adb shell cmd package set-home-activity dev.ssrinivas.minimal_home/.MainActivity
 ```
 
-Release builds are unsigned; CI builds debug, release and lint on every push.
+The downloadable APK is a debug-signed sideload build; `assembleRelease` is
+unsigned. CI builds debug, release and lint on every push.
 
 ## License
 
