@@ -17,10 +17,10 @@ data class FavoriteRow(val packageName: String, val label: String)
  * The installed-app list and favourites ordering. One instance lives for the
  * Activity; a reload is a package query plus a sort, not UI work.
  *
- * Sorting, label dedupe and favourite seeding match the Flutter build exactly,
- * so the home card does not change when the native build is installed.
+ * Sorting, label dedupe and favourite seeding are stable across installs, so
+ * the home card does not change under the user.
  */
-class AppsRepository(context: Context, private val prefs: FlutterPrefs) {
+class AppsRepository(context: Context, private val prefs: Prefs) {
     private val pm: PackageManager = context.packageManager
     private val selfPackage: String = context.packageName
 

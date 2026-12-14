@@ -109,7 +109,7 @@ class AppsPage(
             includeFontPadding = false
             gravity = Gravity.CENTER_VERTICAL
             // The search field is the only place with a blinking cursor; style
-            // it as an accent block like the Flutter build.
+            // it as an accent block.
             textCursorDrawable = GradientDrawable().apply {
                 setColor(palette.accent)
                 setSize(context.dpI(9f), context.dpI(20f))

@@ -46,7 +46,7 @@ import java.util.concurrent.Executors
  * directly here now; there is no MethodChannel bridge anymore.
  */
 class MainActivity : Activity() {
-    private lateinit var prefs: FlutterPrefs
+    private lateinit var prefs: Prefs
     private lateinit var repo: AppsRepository
     private lateinit var palette: Palette
 
@@ -90,7 +90,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefs = FlutterPrefs(this)
+        prefs = Prefs(this)
         repo = AppsRepository(this, prefs)
         palette = Palette(prefs.light, TerminalStyle.byId(prefs.styleId))
 
@@ -122,7 +122,7 @@ class MainActivity : Activity() {
         }
 
         // Coming back to the launcher always starts on screen 1 with no stale
-        // filter, exactly like the Flutter build.
+        // filter.
         if (pageIndex != 0) goToPage(0, animate = false)
         reloadApps(force = refreshAppsOnResume)
         refreshAppsOnResume = false

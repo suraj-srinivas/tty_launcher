@@ -6,7 +6,7 @@ import android.graphics.Typeface
 
 /**
  * Terminal presets. The ids, colours, prompts and font metrics are the same as
- * the Flutter design, so a preset stored by the old build keeps looking right.
+ * so an existing install keeps looking right.
  */
 data class TerminalStyle(
     val id: String,
@@ -102,7 +102,7 @@ data class TerminalStyle(
 }
 
 /**
- * Paper (light) palette or the active preset. Mirrors Flutter's `Palette`:
+ * Paper (light) palette or the active preset:
  * accent falls back to the foreground in paper mode so white glyphs don't
  * vanish on cream.
  */

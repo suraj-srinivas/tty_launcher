@@ -9,15 +9,15 @@ import java.io.ByteArrayInputStream
 import java.io.ObjectInputStream
 
 /**
- * Reads and writes the exact store the Flutter build used, so installing the
- * native APK over the old one keeps the preset, favourites and label overrides.
+ * Preference store. Existing installs keep their preset, favourites and label
+ * overrides across updates.
  *
- * `shared_preferences` (legacy API) uses the `FlutterSharedPreferences` file,
- * prefixes every key with `flutter.`, and stores string lists as
- * `LIST_PREFIX + "!" + json` (older builds used Java serialization after the
- * plain LIST_PREFIX). Both encodings are accepted here.
+ * The `FlutterSharedPreferences` file name and `flutter.` key prefix are
+ * compatibility details; do not rename them. String lists are stored as
+ * `LIST_PREFIX + "!" + json` (older data may use Java serialization after the
+ * plain prefix); both encodings are accepted here.
  */
-class FlutterPrefs(context: Context) {
+class Prefs(context: Context) {
     private val sp: SharedPreferences =
         context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
 
